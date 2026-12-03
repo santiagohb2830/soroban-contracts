@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>identity-registry · KYC/KYB con Rabet</title>
+<style>
+  :root { --ink: #10162f; --muted: #5b6380; --line: #d9deea; --accent: #1e42d8; --ok: #0f7b4d; --bad: #b42318; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: var(--ink); background: #f6f7fb; }
+  main { max-width: 720px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { margin: 0 0 4px; font-size: 1.6rem; }
+  h2 { margin: 0 0 12px; font-size: 1.1rem; }
+  p.lead { margin: 0 0 24px; color: var(--muted); }
+  section { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+  label { display: block; font-size: .85rem; color: var(--muted); margin: 10px 0 4px; }
+  input, select { width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+  button { margin-top: 14px; padding: 10px 16px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  code, .mono { font-family: ui-monospace, monospace; font-size: .85rem; word-break: break-all; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+  #log { white-space: pre-wrap; background: #0e1326; color: #d6dcf5; border-radius: 8px; padding: 12px; min-height: 80px; font-family: ui-monospace, monospace; font-size: .8rem; }
+  .ok { color: var(--ok); font-weight: 600; } .bad { color: var(--bad); font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Verificación KYC / KYB en Stellar</h1>
+  <p class="lead">Contrato <code>identity-registry</code> en testnet. Tus datos se quedan en tu navegador: al contrato solo llega su huella SHA-256, firmada con tu wallet Rabet.</p>
+
+  <section id="wallet">
+    <h2>1. Conecta tu wallet</h2>
+    <div>Cuenta: <span id="account" class="mono">sin conectar</span></div>
+    <button id="connect">Conectar Rabet</button>
+  </section>
+
+  <section id="register">
+    <h2>2. Regístrate</h2>
+    <label for="kind">Soy</label>
+    <select id="kind">
+      <option value="Donor">Donante (KYC)</option>
+      <option value="Org">Organización (KYB)</option>
+    </select>
+    <div id="fields"></div>
+    <div>Huella: <span id="hash" class="mono">—</span></div>
+    <button id="submit" disabled>Firmar con Rabet y enviar</button>
+  </section>
+
+  <section id="status">
+    <h2>3. Consulta tu estado</h2>
+    <div>Estado: <span id="state">—</span></div>
+    <button id="check" disabled>¿Estoy verificado?</button>
+  </section>
+
+  <section>
+    <h2>Registro</h2>
+    <div id="log"></div>
+  </section>
+</main>
+</body>
+</html>
