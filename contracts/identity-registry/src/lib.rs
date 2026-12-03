@@ -19,6 +19,10 @@ mod types;
 
 #[cfg(test)]
 mod test;
+#[cfg(test)]
+mod test_integration;
+#[cfg(test)]
+mod test_verification;
 
 pub use contract::{IdentityRegistry, IdentityRegistryClient};
 pub use storage::DataKey;
