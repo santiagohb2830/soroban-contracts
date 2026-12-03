@@ -266,6 +266,15 @@
     </div>
   </section>
 
+  <section class="card" style="margin-top:16px">
+    <span class="tag">SIN WALLET · PARA CUALQUIERA</span>
+    <h2>Verifica cualquier cuenta</h2>
+    <p>Auditores, financiadores o ciudadanos: pega una dirección de Stellar y mira su sello. No necesitas cuenta ni permisos.</p>
+    <label>Dirección (G…)<input id="anyAddr" placeholder="GCEDT6VHQ2J3WSD5TM4QHLHWAQ2EK5ZEH6W4JPDDBCL36IVCFTNQUCA4"></label>
+    <button class="btn ghost" id="anyCheck">Consultar sello</button>
+    <div class="status" id="anyStatus" style="margin:12px 0 0"></div>
+  </section>
+
   <footer>
     Contrato <span class="mono" id="cid"></span> · Testnet<br>
     <a id="explorer" target="_blank" rel="noopener">Ver en el explorador</a> ·
@@ -515,6 +524,33 @@ $("check").onclick = async (e) => {
     }
   } catch (err) {
     tru.classList.remove("thinking"); fail(card, "No pude consultar", explain(err));
+  }
+};
+
+// Read-only check of any address. Simulation needs a funded source account
+// to load a sequence number: the demo admin, which signs nothing here.
+const READER = "GC2CQKPAJXJCFGYTM5X3KLDG3CXHVI7X2EHGDFKTK2IOB3L6LWGWFV46";
+$("anyCheck").onclick = async (e) => {
+  const addr = ($("anyAddr").value.trim() || $("anyAddr").placeholder);
+  const out = $("anyStatus");
+  out.textContent = "Consultando Stellar…"; out.style.color = "";
+  try {
+    const source = await server.getAccount(READER);
+    const call = (m, ...a) => new S.TransactionBuilder(source, { fee: S.BASE_FEE, networkPassphrase: PASSPHRASE })
+      .addOperation(new S.Contract(CONTRACT_ID).call(m, ...a)).setTimeout(30).build();
+    const sim = await server.simulateTransaction(call("get_record", new S.Address(addr).toScVal()));
+    if (!Rpc.Api.isSimulationSuccess(sim)) throw new Error(sim.error || "simulación fallida");
+    const rec = S.scValToNative(sim.result.retval);
+    if (!rec) { out.textContent = "Esta cuenta nunca se ha registrado."; return; }
+    const st = Array.isArray(rec.status) ? rec.status[0] : rec.status;
+    const kind = Array.isArray(rec.kind) ? rec.kind[0] : rec.kind;
+    const names = { Pending: "⏳ Pendiente", Verified: "✅ Verificada", Rejected: "✕ Rechazada", Revoked: "✕ Revocada" };
+    out.textContent = (kind === "Org" ? "Fundación" : "Donante") + " · " + (names[st] || st);
+    out.style.color = st === "Verified" ? "var(--green)" : st === "Pending" ? "var(--gold)" : "var(--red)";
+    if (st === "Verified") { ding(true); party(false); mood("happy", "¡Esa cuenta tiene sello! ✅"); }
+  } catch (err) {
+    out.textContent = "Dirección no válida o sin conexión."; out.style.color = "var(--red)";
+    fail(e.target.closest(".card"), "Mmm, esa dirección no me sirve", explain(err));
   }
 };
 
