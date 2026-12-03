@@ -47,18 +47,17 @@
       }
     },
     "identity-registry": {
-      "contract_id": "CBCFWP6Y6WDQULHV4CBRISSQYFLW5KBUWP7T2Z5SQYRDQS53LN4TCXGQ",
-      "wasm_hash": "25c623ab84ee3455bda7ed18e2301d155ea5f74526727f6712ae3886fb22d0f2",
-      "source_commit": "3912129",
+      "contract_id": "CAZSMZXELGYRC65NKXO44MHZ6XYK6AMZDRSTZLTLLX3GPRS4FRKSYNAI",
+      "wasm_hash": "d7080c2349c1488d02c9fc3db934283c3043dd34f1cdc64653469305458a1392",
       "version": "0.1.0",
       "deployed_at": "2026-12-03",
-      "deployed_by": "scripts/demo-kyc.sh (demo identity kyc-admin)",
-      "admin": "GC2CQKPAJXJCFGYTM5X3KLDG3CXHVI7X2EHGDFKTK2IOB3L6LWGWFV46",
+      "deployed_by": "team demo instance (admin and verifier keys held by the team)",
+      "admin": "GCEODOBXF5RN45VLBDYIPJBLUX5JKTWOC5ZYOOT7C5YZ3BB5VSVOL4PB",
       "verifiers": [
-        "GA5SZM7ZTX5JSMGVPVYNYLQKEQVIAGYLJA35Z3K4CV3KJ2QE6UGL3IWP"
+        "GDUVGDA5YL5KBNBCPIHRLIZLRGLD6GMMWZRT6SGLBOZOFHMYEQNIVY4A"
       ],
       "identity_schema": "sep-12-hash/1",
-      "purpose": "KYC/KYB demo for Legacy Ledger: demo donor and organisation verified by a demo Fecolsure key. Demo data only.",
+      "purpose": "KYC/KYB demo used by examples/kyc-web and examples/rabet-kyc. Demo data only.",
       "build_verified": false
     }
   },
@@ -141,6 +140,23 @@
       "source_commit": null,
       "deployed_at": "2026-07-04",
       "note": "Deployed before this repository existed, from code prior to the 2026-09-22 fixes. Do not use."
+    },
+    "identity-registry-3912129": {
+      "contract_id": "CBCFWP6Y6WDQULHV4CBRISSQYFLW5KBUWP7T2Z5SQYRDQS53LN4TCXGQ",
+      "wasm_hash": "25c623ab84ee3455bda7ed18e2301d155ea5f74526727f6712ae3886fb22d0f2",
+      "source_commit": "3912129",
+      "version": "0.1.0",
+      "deployed_at": "2026-12-03",
+      "deployed_by": "scripts/demo-kyc.sh (demo identity kyc-admin)",
+      "admin": "GC2CQKPAJXJCFGYTM5X3KLDG3CXHVI7X2EHGDFKTK2IOB3L6LWGWFV46",
+      "verifiers": [
+        "GA5SZM7ZTX5JSMGVPVYNYLQKEQVIAGYLJA35Z3K4CV3KJ2QE6UGL3IWP"
+      ],
+      "identity_schema": "sep-12-hash/1",
+      "purpose": "KYC/KYB demo for Legacy Ledger: demo donor and organisation verified by a demo Fecolsure key. Demo data only.",
+      "build_verified": false,
+      "superseded_by": "CAZSMZXELGYRC65NKXO44MHZ6XYK6AMZDRSTZLTLLX3GPRS4FRKSYNAI",
+      "note": "First demo run of scripts/demo-kyc.sh; its keys are on one machine only."
     }
   }
 }
