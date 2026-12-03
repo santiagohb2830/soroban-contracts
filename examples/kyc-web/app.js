@@ -28,16 +28,34 @@ let entityName = null; // in memory only
 // A step is done only when its outcome exists; the lookup (5) is always open.
 const isDone = (n) => ({ 1: !!st.account, 2: !!st.account && !!st.kindChosen, 3: !!st.hash, 4: !!st.tx, 5: false })[n];
 const canOpen = (n) => n === 1 || n === 5 || [...Array(n - 1)].every((_, i) => isDone(i + 1));
+let shown = 0;
+function placeIndicator() {
+  const cur = document.querySelector(`#steps li[data-step="${st.step}"]`);
+  if (cur) $("ind").style.transform = `translateY(${cur.offsetTop}px)`;
+}
 function go(step) {
-  st.step = step; save();
-  document.querySelectorAll(".view").forEach((v) => v.classList.toggle("on", +v.dataset.view === step));
+  const back = step < shown;
+  st.step = step; shown = step; save();
+  document.querySelectorAll(".view").forEach((v) => {
+    const on = +v.dataset.view === step;
+    v.classList.remove("on", "back");
+    v.classList.remove("settled");
+    if (on) {
+      void v.offsetWidth; v.classList.add("on"); if (back) v.classList.add("back");
+      clearTimeout(v._settle); v._settle = setTimeout(() => v.classList.add("settled"), 1200);
+    }
+  });
   document.querySelectorAll("#steps li").forEach((li) => {
     const n = +li.dataset.step;
     li.className = n === step ? "cur" : canOpen(n) ? "done" : "";
-    li.querySelector(".tick").textContent = n !== step && isDone(n) ? "✓" : "";
+    const t = li.querySelector(".tick");
+    t.textContent = "✓"; t.classList.toggle("on", n !== step && isDone(n));
     li.querySelector("button").setAttribute("aria-current", n === step ? "step" : "false");
   });
-  window.scrollTo({ top: 0 });
+  const doneCount = [1, 2, 3, 4].filter(isDone).length;
+  $("prog").style.transform = `scaleX(${doneCount / 4})`;
+  placeIndicator();
+  window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   if (step === 3) renderFields();
   if (step === 4) renderSummary();
   if (step === 5) renderMine();
@@ -51,7 +69,8 @@ document.querySelectorAll("[data-goto-lookup]").forEach((b) => (b.onclick = $("n
 
 function msg(id, text, kind = "info") {
   const el = $(id);
-  el.textContent = text; el.className = "msg on " + kind;
+  el.textContent = text; el.className = "msg"; void el.offsetWidth; el.className = "msg on " + kind;
+  if (kind === "bad") { const c = el.closest(".card"); if (c) { c.classList.remove("shake"); void c.offsetWidth; c.classList.add("shake"); } }
 }
 function clearMsg(id) { $(id).className = "msg"; }
 function busy(btn, on) { btn.classList.toggle("busy", on); btn.disabled = on; }
@@ -85,18 +104,26 @@ async function simulate(method, args, source = READER) {
   if (!Rpc.Api.isSimulationSuccess(sim)) throw new Error(sim.error || "Simulación fallida");
   return S.scValToNative(sim.result.retval);
 }
-async function invoke(method, args) {
+function stage(name, state) {
+  const li = document.querySelector(`#stages li[data-s="${name}"]`);
+  if (li) li.className = state || "";
+}
+function resetStages() { ["sign", "send", "confirm"].forEach((n) => stage(n, "")); }
+async function invoke(method, args, staged = false) {
   const account = await server.getAccount(st.account);
   const tx = new S.TransactionBuilder(account, { fee: S.BASE_FEE, networkPassphrase: PASSPHRASE })
     .addOperation(new S.Contract(CONTRACT_ID).call(method, ...args)).setTimeout(120).build();
   const prepared = await server.prepareTransaction(tx);
+  if (staged) stage("sign", "active");
   const res = await window.rabet.sign(prepared.toXDR(), "testnet");
   if (!res || !res.xdr) throw res || new Error("Rabet no devolvió la firma");
+  if (staged) { stage("sign", "done"); stage("send", "active"); }
   const sent = await server.sendTransaction(S.TransactionBuilder.fromXDR(res.xdr, PASSPHRASE));
   if (sent.status === "ERROR") throw new Error("La red rechazó la transacción");
+  if (staged) { stage("send", "done"); stage("confirm", "active"); }
   for (let i = 0; i < 30; i++) {
     const r = await server.getTransaction(sent.hash);
-    if (r.status === "SUCCESS") return sent.hash;
+    if (r.status === "SUCCESS") { if (staged) stage("confirm", "done"); return sent.hash; }
     if (r.status === "FAILED") throw new Error("La transacción falló");
     await new Promise((ok) => setTimeout(ok, 1000));
   }
@@ -198,11 +225,24 @@ async function sep12Hash() {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(data)));
   return Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, "0")).join("");
 }
+let scramble = 0;
 async function updateHash() {
   const filled = [...$("fields").querySelectorAll("input")].some((i) => i.value.trim());
-  const h = await sep12Hash();
-  $("hash").textContent = filled ? h : "Escribe los datos para generar la huella";
-  $("hash").classList.toggle("live", filled);
+  const h = await sep12Hash(), el = $("hash");
+  el.classList.toggle("live", filled);
+  cancelAnimationFrame(scramble);
+  if (!filled) { el.textContent = "Escribe los datos para generar la huella"; return; }
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { el.textContent = h; return; }
+  const box = $("hashbox"); box.classList.remove("pulse"); void box.offsetWidth; box.classList.add("pulse");
+  const hex = "0123456789abcdef", t0 = performance.now();
+  const tick = (now) => {
+    const k = Math.min(1, (now - t0) / 380), fixed = Math.floor(k * h.length);
+    let out = h.slice(0, fixed);
+    for (let i = fixed; i < h.length; i++) out += hex[(Math.random() * 16) | 0];
+    el.textContent = out;
+    if (k < 1) scramble = requestAnimationFrame(tick);
+  };
+  scramble = requestAnimationFrame(tick);
 }
 $("toSign").onclick = async () => {
   const empty = [...$("fields").querySelectorAll("input")].filter((i) => !i.value.trim());
@@ -216,6 +256,7 @@ $("toSign").onclick = async () => {
 
 // ---- 04 Sign and send ----
 function renderSummary() {
+  if (!st.tx) resetStages(); else ["sign", "send", "confirm"].forEach((n) => stage(n, "done"));
   $("sKind").textContent = st.kind === "Org" ? "Organización · KYB (submit_kyb)" : "Donante · KYC (submit_kyc)";
   $("sAddr").textContent = st.account || "Conecta tu wallet";
   $("sHash").textContent = st.hash || "—";
@@ -230,10 +271,12 @@ $("submit").onclick = async () => {
   try {
     const bytes = new Uint8Array(st.hash.match(/../g).map((h) => parseInt(h, 16)));
     const method = st.kind === "Org" ? "submit_kyb" : "submit_kyc";
-    st.tx = await invoke(method, [addrVal(st.account), S.nativeToScVal(bytes, { type: "bytes" })]); save();
+    resetStages();
+    st.tx = await invoke(method, [addrVal(st.account), S.nativeToScVal(bytes, { type: "bytes" })], true); save();
     msg("msg4", "Registro enviado a Stellar. Queda pendiente de revisión.", "ok");
     setTimeout(() => go(5), 700);
   } catch (e) {
+    document.querySelectorAll("#stages li.active").forEach((li) => (li.className = "fail"));
     msg("msg4", explain(e), "bad");
   } finally { busy(btn, false); }
 };
@@ -242,7 +285,7 @@ $("submit").onclick = async () => {
 const LABELS = { Pending: "PENDIENTE", Verified: "VERIFICADA", Rejected: "RECHAZADA", Revoked: "REVOCADA" };
 function paintStatus(el, rec, kindEl) {
   const s = rec ? rec.status : null;
-  el.className = "status " + (s || "");
+  el.className = "status " + (s || ""); void el.offsetWidth; el.classList.add("flash");
   el.querySelector("b").textContent = s ? LABELS[s] : "SIN REGISTRO";
   if (kindEl) kindEl.textContent = rec ? (rec.kind === "Org" ? "Organización / KYB" : "Donante / KYC") : "";
 }
@@ -259,6 +302,9 @@ $("check").onclick = async () => {
   try {
     const rec = await getRecord(st.account);
     paintStatus($("status"), rec, $("stKind"));
+    const seal = $("seal"), verified = rec && rec.status === "Verified";
+    if (verified && !seal.classList.contains("on")) { seal.classList.add("on"); }
+    if (!verified) seal.classList.remove("on");
     $("myVerifier").textContent = rec && rec.verifier ? "Verificador autorizado: " + short(rec.verifier) : "Verificador: en espera de revisión";
     if (!rec) msg("msg5", "Esta cuenta aún no tiene registro. Completa los pasos 2 a 4.", "info");
     else if (rec.status === "Pending") msg("msg5", "Tu solicitud está en revisión. El verificador debe aprobarla.", "info");
@@ -288,6 +334,7 @@ $("anyCheck").onclick = async () => {
   try {
     const rec = await getRecord(addr);
     const box = document.createElement("div");
+    box.className = "rcard";
     box.innerHTML = '<div class="status"><b></b><span></span></div><p class="meta"></p>';
     paintStatus(box.firstChild, rec, box.querySelector("span"));
     box.querySelector(".meta").textContent = rec
@@ -300,7 +347,10 @@ $("anyCheck").onclick = async () => {
 };
 $("anyAddr").addEventListener("keydown", (e) => { if (e.key === "Enter") $("anyCheck").click(); });
 
+addEventListener("resize", placeIndicator);
+
 // ---- boot ----
+setTimeout(() => document.body.classList.add("settled"), 1200);
 $("contractLink").href = EXPERT + "/contract/" + CONTRACT_ID;
 setKind(st.kind);
 showWho();
