@@ -132,3 +132,18 @@
   footer { text-align: center; color: var(--muted); font-size: 13px; font-weight: 600; margin-top: 16px; }
   footer a { color: var(--blue); }
 
+  @keyframes breathe { 0%,100% { transform: scale(1,1); } 50% { transform: scale(1.03,.97); } }
+  @keyframes blink { 50% { transform: scaleY(1); } }
+  @keyframes wave { 0%,100% { transform: rotate(0); } 50% { transform: rotate(-35deg); } }
+  @keyframes hop { 0%,100% { transform: translateY(0) scale(1); } 40% { transform: translateY(-22px) scale(.95,1.05); } 80% { transform: translateY(0) scale(1.08,.92); } }
+  @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+  @keyframes stamp { 0% { transform: scale(.6); } 100% { transform: scale(1); } }
+  @keyframes stampIn { 0% { transform: rotate(-8deg) scale(2.2); opacity: 0; } 100% { transform: rotate(-8deg) scale(1); opacity: 1; } }
+  @keyframes shake { 20%,60% { transform: translateX(-8px); } 40%,80% { transform: translateX(8px); } }
+  @keyframes pop { 50% { transform: scale(1.35); } }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: opacity .2s !important; }
+  }
+</style>
+</head>
+<body>
