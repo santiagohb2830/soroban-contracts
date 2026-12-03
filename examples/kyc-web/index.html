@@ -67,6 +67,10 @@
   .tru.thinking .pupils { transform: translate(3px, -4px); }
   .tru .pupils { transition: transform .25s; }
 
+  .how { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 16px 0 0; }
+  .how div { background: var(--card); border: 2px solid var(--line); border-bottom-width: 4px; border-radius: 16px;
+             padding: 10px 6px; text-align: center; font-size: 13px; font-weight: 800; }
+  .how b { display: block; font-size: 24px; margin-bottom: 2px; }
   /* Path */
   .path { position: relative; margin: 24px 0 0; padding-left: 0; list-style: none; }
   .step { display: grid; grid-template-columns: 64px 1fr; gap: 14px; align-items: start; position: relative;
@@ -183,6 +187,11 @@
     <div class="bubble" id="say" aria-live="polite">¡Hola! Soy Tru 👋</div>
     <h1>Que cada donación tenga <span>nombre y apellido</span></h1>
     <p>Verifica tu identidad en Stellar en 5 pasos. Tus datos nunca salen de tu navegador: solo viaja su huella.</p>
+    <div class="how" aria-label="Cómo funciona">
+      <div><b>📝</b>Tus datos se quedan contigo</div>
+      <div><b>🔐</b>Solo viaja su huella</div>
+      <div><b>✅</b>Un verificador pone el sello</div>
+    </div>
   </header>
 
   <ol class="path" id="path">
