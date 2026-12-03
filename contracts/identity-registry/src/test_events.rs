@@ -1,7 +1,10 @@
 use soroban_sdk::testutils::{Address as _, Events as _};
 use soroban_sdk::{Address, BytesN, Env, Event};
 
-use crate::events::IdentitySubmitted;
+use crate::events::{
+    IdentitySubmitted,
+    IdentityVerified,
+};
 use crate::{Error, IdentityRegistry, IdentityRegistryClient, Kind};
 
 struct Ctx {
@@ -62,6 +65,41 @@ fn submission_emits_identity_kind_and_hash() {
     assert_eq!(
         ctx.client.try_submit_kyc(&donor, &data_hash),
         Err(Ok(Error::AlreadySubmitted))
+    );
+    assert!(ctx
+        .env
+        .events()
+        .all()
+        .filter_by_contract(&ctx.client.address)
+        .events()
+        .is_empty());
+}
+
+#[test]
+fn verification_emits_identity_kind_and_verifier() {
+    let ctx = setup();
+    let org = Address::generate(&ctx.env);
+    ctx.client.add_verifier(&ctx.verifier);
+    ctx.client
+        .submit_kyb(&org, &BytesN::from_array(&ctx.env, &[1; 32]));
+
+    ctx.client.verify(&ctx.verifier, &org);
+    assert_eq!(
+        ctx.env
+            .events()
+            .all()
+            .filter_by_contract(&ctx.client.address),
+        [IdentityVerified {
+            addr: org.clone(),
+            kind: Kind::Org,
+            verifier: ctx.verifier.clone(),
+        }
+        .to_xdr(&ctx.env, &ctx.client.address)]
+    );
+
+    assert_eq!(
+        ctx.client.try_verify(&ctx.verifier, &org),
+        Err(Ok(Error::InvalidStatus))
     );
     assert!(ctx
         .env

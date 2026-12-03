@@ -18,6 +18,7 @@
 use soroban_sdk::{contractimpl, Address, Env};
 
 use crate::contract::{IdentityRegistry, IdentityRegistryArgs, IdentityRegistryClient};
+use crate::events::IdentityVerified;
 use crate::storage;
 use crate::types::{Error, Record, Status};
 
@@ -25,7 +26,13 @@ use crate::types::{Error, Record, Status};
 impl IdentityRegistry {
     /// Approves a pending KYC (donor) or KYB (organisation) submission.
     pub fn verify(env: Env, verifier: Address, addr: Address) -> Result<(), Error> {
-        decide(&env, &verifier, &addr, Status::Pending, Status::Verified)?;
+        let record = decide(&env, &verifier, &addr, Status::Pending, Status::Verified)?;
+        IdentityVerified {
+            addr,
+            kind: record.kind,
+            verifier,
+        }
+        .publish(&env);
         Ok(())
     }
 

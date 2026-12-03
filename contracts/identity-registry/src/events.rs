@@ -11,3 +11,11 @@ pub struct IdentitySubmitted {
     pub kind: Kind,
     pub data_hash: BytesN<32>,
 }
+
+#[contractevent]
+pub struct IdentityVerified {
+    #[topic]
+    pub addr: Address,
+    pub kind: Kind,
+    pub verifier: Address,
+}
