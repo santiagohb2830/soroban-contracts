@@ -36,6 +36,16 @@ impl IdentityRegistry {
         Ok(())
     }
 
+    /// The admin, or `NotInitialized` before `init`.
+    pub fn admin(env: Env) -> Result<Address, Error> {
+        storage::admin(&env).ok_or(Error::NotInitialized)
+    }
+
+    /// Whether `addr` is an appointed verifier.
+    pub fn is_verifier(env: Env, addr: Address) -> bool {
+        storage::is_verifier(&env, &addr)
+    }
+
     /// Removes a verifier. Records it already decided keep their status.
     pub fn remove_verifier(env: Env, verifier: Address) -> Result<(), Error> {
         require_admin(&env)?;
