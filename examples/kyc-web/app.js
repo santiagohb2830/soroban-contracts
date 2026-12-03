@@ -2,8 +2,21 @@
 // identity-registry, Stellar testnet. Personal data never leaves the browser:
 // only its SHA-256 is sent, signed with the user's Rabet wallet.
 
-// Testnet instance from deployments/testnet.json.
-const CONTRACT_ID = "CCH3E7DYLWERETQ27VDT32ADJVGM7TWHWZOSQCOF3NDFZQLHTH57CEX4";
+// Testnet instance from deployments/testnet.json. The verifier console (port
+// 8002) opens this portal with ?contract=C… so both work on the same instance;
+// the choice is remembered, and ?contract=default goes back to this one.
+const DEFAULT_CONTRACT = "CCH3E7DYLWERETQ27VDT32ADJVGM7TWHWZOSQCOF3NDFZQLHTH57CEX4";
+const CONTRACT_ID = (() => {
+  const q = new URLSearchParams(location.search).get("contract");
+  try {
+    if (q === "default") localStorage.removeItem("truway-contract");
+    else if (q && /^C[A-Z2-7]{55}$/.test(q)) {
+      if (localStorage.getItem("truway-contract") !== q) localStorage.removeItem("truway-identity-portal");
+      localStorage.setItem("truway-contract", q);
+    }
+    return localStorage.getItem("truway-contract") || DEFAULT_CONTRACT;
+  } catch { return q && /^C[A-Z2-7]{55}$/.test(q) ? q : DEFAULT_CONTRACT; }
+})();
 const RPC_URL = "https://soroban-testnet.stellar.org";
 const EXPERT = "https://stellar.expert/explorer/testnet";
 // Read-only simulations need any funded source account to load a sequence

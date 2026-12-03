@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>truway · Verificación KYB</title>
+<title>truway · Consola del verificador</title>
 <link rel="icon" href="../kyc-web/assets/truway-mark.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -20,47 +20,80 @@
       <img src="../kyc-web/assets/truway-mark.svg" alt="" width="26" height="26">
       <b>truway</b>
       <span class="sep"></span>
-      <span class="product">Verificación KYB</span>
+      <span class="product">Consola del verificador</span>
     </a>
     <nav>
       <span class="net"><i></i>Stellar · Testnet</span>
       <button class="pill ghosty" id="reset">Reiniciar</button>
-      <button class="pill" id="runAll">Ejecutar todo</button>
+      <a class="pill" id="openPortal" target="_blank" rel="noopener">Abrir portal del cliente</a>
     </nav>
   </div>
 </header>
 
 <div class="dwrap">
   <main>
-    <p class="eyebrow r">identity-registry · Stellar testnet</p>
-    <h1 class="r">Registro y verificación de una <em>organización</em></h1>
-    <p class="sub r">La organización envía la huella de sus datos y Fecolsure decide. Cada paso queda registrado en Stellar.</p>
-    <div class="prep r" id="prep"><i></i><span id="prepText">Preparando el entorno de prueba…</span><button class="linkbtn" id="prepRetry" hidden>Reintentar</button></div>
-    <ol class="dsteps" id="flow"></ol>
+    <p class="eyebrow r">Back office · identity-registry</p>
+    <h1 class="r">Solicitudes de <em>identidad</em></h1>
+    <p class="sub r">Las solicitudes llegan desde el portal del cliente. Fecolsure las revisa y decide; cada decisión queda registrada en Stellar.</p>
+    <div class="prep r" id="prep"><i></i><span id="prepText">Preparando el contrato…</span><button class="linkbtn" id="prepRetry" hidden>Reintentar</button></div>
+
+    <section class="card r" id="requestsCard">
+      <div class="row">
+        <h2>Solicitudes</h2>
+        <div class="tools">
+          <span class="auto" id="auto">Actualización automática</span>
+          <button class="btn ghost sm" id="refresh"><span>Actualizar</span><i class="spin"></i></button>
+        </div>
+      </div>
+      <div class="filters" id="filters" role="tablist" aria-label="Filtrar por estado">
+        <button class="fchip on" data-f="all">Todas <b data-c="all">0</b></button>
+        <button class="fchip" data-f="Pending">Pendientes <b data-c="Pending">0</b></button>
+        <button class="fchip" data-f="Verified">Verificadas <b data-c="Verified">0</b></button>
+        <button class="fchip" data-f="Rejected">Rechazadas <b data-c="Rejected">0</b></button>
+        <button class="fchip" data-f="Revoked">Revocadas <b data-c="Revoked">0</b></button>
+      </div>
+      <ul class="reqs" id="reqs"></ul>
+      <div class="empty-state" id="empty">
+        <b>Aún no hay solicitudes</b>
+        <p>Abre el portal del cliente, conecta Rabet y envía un registro. Aparecerá aquí en segundos.</p>
+        <div class="btns">
+          <a class="btn sm" id="openPortal2" target="_blank" rel="noopener"><span>Abrir portal del cliente</span></a>
+          <button class="btn ghost sm" id="sample"><span>Crear solicitud de prueba</span><i class="spin"></i></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card r">
+      <h2>Consultar una <em>cuenta</em></h2>
+      <p>Lo mismo que <code>get_record</code> e <code>is_verified</code> en la terminal.</p>
+      <div class="lookup">
+        <div class="field"><label for="qAddr">Dirección Stellar (G…)</label><input id="qAddr" placeholder="G…" autocomplete="off" spellcheck="false"></div>
+        <button class="btn" id="qBtn"><span>Consultar</span><i class="spin"></i></button>
+      </div>
+      <div class="qres" id="qRes" aria-live="polite"></div>
+    </section>
+
+    <section class="card r">
+      <h2>Verificadores</h2>
+      <p>Solo el admin nombra o quita verificadores. Un verificador nunca decide sobre su propio registro.</p>
+      <ul class="vers" id="vers"></ul>
+      <div class="lookup">
+        <div class="field"><label for="vNew">Nombrar verificador (G…)</label><input id="vNew" placeholder="Dirección del nuevo verificador" autocomplete="off" spellcheck="false"></div>
+        <button class="btn" id="vAdd"><span>Nombrar</span><i class="spin"></i></button>
+      </div>
+      <div class="vmsg" id="vMsg" aria-live="polite"></div>
+    </section>
   </main>
 
   <aside class="dside">
     <div class="card panel">
-      <span class="label">Registro de la organización</span>
-      <div class="status" id="status"><b id="stLabel">SIN REGISTRO</b><span id="stKind"></span></div>
-      <div class="seal" id="seal" aria-hidden="true">
-        <svg viewBox="0 0 120 120"><circle class="ring" cx="60" cy="60" r="54"/><circle class="ring2" cx="60" cy="60" r="44"/><path class="tickp" d="M40 61 L54 75 L82 46"/></svg>
-        <span>Verificada en Stellar</span>
-      </div>
-      <dl class="mini">
-        <dt>Huella</dt><dd class="mono" id="stHash">—</dd>
-        <dt>Verificador</dt><dd class="mono" id="stVerifier">—</dd>
-      </dl>
-    </div>
-
-    <div class="card panel">
-      <span class="label">Actores</span>
+      <span class="label">Instancia</span>
       <ul class="actors" id="actors">
+        <li data-role="contract"><span class="av">C</span><span><b>Contrato</b><span class="mono" data-addr>sin desplegar</span></span></li>
         <li data-role="admin"><span class="av">A</span><span><b>Admin</b><span class="mono" data-addr>sin crear</span></span></li>
         <li data-role="verifier"><span class="av">F</span><span><b>Fecolsure · verificador</b><span class="mono" data-addr>sin crear</span></span></li>
-        <li data-role="org"><span class="av">O</span><span><b>Organización</b><span class="mono" data-addr>sin elegir</span></span><button class="linkbtn" id="useRabet" title="Firmar como organización con tu wallet">Usar mi Rabet</button></li>
-        <li data-role="contract"><span class="av">C</span><span><b>Contrato</b><span class="mono" data-addr>sin desplegar</span></span></li>
       </ul>
+      <button class="btn ghost sm copy" id="copyLink"><span>Copiar enlace del portal</span></button>
     </div>
 
     <div class="card panel">
@@ -71,25 +104,9 @@
 </div>
 
 <footer>
-  <span>truway · identity-registry en testnet · las llaves de esta página son de prueba</span>
+  <span>truway · Consola de identity-registry en testnet · las llaves de esta página son de prueba</span>
   <span class="pw"><img src="../kyc-web/assets/stellar.svg" alt="Stellar">Powered by Stellar · Testnet</span>
 </footer>
-
-<template id="stepTpl">
-  <li class="dstep">
-    <div class="dnum"></div>
-    <div class="dbody">
-      <div class="dhead"><h3></h3><span class="roles"></span></div>
-      <p class="ddesc"></p>
-      <div class="dextra"></div>
-      <div class="dfoot">
-        <span class="expect"><span class="label">Esperado</span><span class="exp"></span></span>
-        <button class="btn sm run"><span>Ejecutar</span><i class="spin"></i></button>
-      </div>
-      <div class="dres" aria-live="polite"></div>
-    </div>
-  </li>
-</template>
 
 <script src="https://unpkg.com/@stellar/stellar-sdk/dist/stellar-sdk.min.js"></script>
 <script src="demo.js"></script>

@@ -121,3 +121,63 @@ dl.mini dd { margin: 0; }
 .chk::before { content: "✓"; }
 .chk.no { color: var(--bad); border-color: #F1C2BC; }
 .chk.no::before { content: "✕"; }
+
+/* ---- Verifier console ---- */
+.tools { display: flex; align-items: center; gap: 12px; }
+.auto { font-size: 12px; color: var(--gris-2); display: inline-flex; align-items: center; gap: 6px; }
+.auto::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); animation: blink 2s ease-in-out infinite; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+.fchip { background: var(--papel); border: 1px solid transparent; border-radius: var(--pill); padding: 7px 14px; font-size: 13px; font-weight: 700;
+         color: var(--gris); cursor: pointer; transition: background-color .2s var(--ease), color .2s var(--ease), border-color .2s var(--ease); }
+.fchip b { font-family: var(--mono); font-weight: 500; margin-left: 4px; color: var(--gris-2); }
+.fchip:hover { border-color: var(--linea-2); }
+.fchip.on { background: var(--tinta); color: #fff; }
+.fchip.on b { color: rgba(255, 255, 255, 0.7); }
+.reqs { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.req { display: grid; grid-template-columns: 44px 1fr auto auto; gap: 14px; align-items: center; padding: 14px 16px;
+       border: 1px solid var(--linea); border-radius: 16px; background: var(--blanco); transition: border-color .2s var(--ease), box-shadow .2s var(--ease); }
+.req:hover { border-color: var(--linea-2); box-shadow: var(--shadow); }
+.req.new { animation: slideIn .5s var(--spring) both; }
+.req.shake { animation: shake .4s var(--ease); }
+@keyframes slideIn { from { opacity: 0; transform: translateY(-10px) scale(.98); } }
+.rav { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-weight: 800; color: #fff; }
+.rav.org { background: var(--azul); } .rav.donor { background: var(--azul-profundo); }
+.rinfo { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.rinfo b { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; }
+.rinfo b a { color: var(--tinta); text-decoration: none; font-size: 13px; }
+.rinfo b a:hover { color: var(--azul); }
+.kind { font-size: 11.5px; font-weight: 700; color: var(--gris); background: var(--papel); border-radius: var(--pill); padding: 3px 9px; }
+.rmeta { font-size: 12px; color: var(--gris-2); }
+.rmeta .mono { font-size: 11.5px; }
+.req .status { margin: 0; }
+.ractions { display: flex; gap: 8px; justify-content: flex-end; }
+.ractions .btn.sm { min-height: 38px; padding: 0 16px; font-size: 13px; }
+.wait { font-size: 12.5px; color: var(--gris-2); }
+.rmsg { grid-column: 2 / -1; font-size: 13px; font-weight: 700; display: none; }
+.rmsg.ok, .rmsg.bad { display: block; animation: rise .3s var(--ease) both; }
+.rmsg.ok { color: var(--ok); } .rmsg.bad { color: var(--bad); }
+.empty-state { text-align: center; padding: 26px 16px 8px; }
+.empty-state b { font-size: 17px; }
+.empty-state p { margin: 6px auto 0; max-width: 44ch; }
+.empty-state .btns { justify-content: center; }
+.empty-state[hidden] { display: none; }
+.qres:empty { display: none; }
+.qcard { margin-top: 16px; padding: 16px; border-radius: var(--r-in); background: var(--papel); animation: rise .35s var(--ease) both; }
+.qcard .status { margin-bottom: 12px; background: var(--blanco); }
+.qcard .status.Verified { background: var(--ok-bg); } .qcard .status.Pending { background: var(--warn-bg); }
+.qcard .status.Rejected, .qcard .status.Revoked { background: var(--bad-bg); }
+.qcard dd.mono { word-break: break-all; }
+.vers { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 10px; }
+.vers li { display: flex; align-items: center; gap: 12px; font-size: 13.5px; }
+.vers li > span:nth-child(2) { display: flex; flex-direction: column; }
+.vers .mono { font-size: 11.5px; color: var(--azul); text-decoration: none; }
+.av.on-v { background: var(--ok); color: #fff; }
+.vmsg { font-size: 13.5px; font-weight: 600; margin-top: 12px; }
+.vmsg.ok { color: var(--ok); } .vmsg.bad { color: var(--bad); }
+.panel .copy { width: 100%; margin-top: 16px; }
+a.pill { text-decoration: none; display: inline-flex; align-items: center; }
+@media (max-width: 960px) {
+  .req { grid-template-columns: 40px 1fr; }
+  .req .status, .ractions { grid-column: 2 / -1; justify-self: start; }
+  .ractions .btn.sm { width: auto; }
+}

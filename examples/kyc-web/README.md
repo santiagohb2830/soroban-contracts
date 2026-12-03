@@ -21,3 +21,7 @@ Open <http://localhost:8001> in a browser with the Rabet extension.
 
 Logos: the Truway mark comes from truway.xyz, the Stellar logo from Simple Icons and the Rabet
 icon from rabet.io.
+
+**Contract.** By default the portal uses the instance in `app.js`. The verifier console on port
+8002 (`examples/kyc-demo`) opens it with `?contract=C…` so both work on the same instance; the
+choice is remembered, and `?contract=default` goes back to the default one.
