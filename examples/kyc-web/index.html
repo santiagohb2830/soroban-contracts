@@ -312,3 +312,64 @@ function toast(msg, bad) {
   clearTimeout(toast.t); toast.t = setTimeout(() => (t.className = "toast"), 3200);
 }
 
+// ---- progress ----
+const XP = { 1: 10, 2: 10, 3: 20, 4: 30, 5: 50 };
+function countXp(to) {
+  const el = $("xp"), from = +el.textContent;
+  $("xpBox").classList.remove("pop"); void $("xpBox").offsetWidth; $("xpBox").classList.add("pop");
+  const start = performance.now();
+  (function tick(now) {
+    const k = Math.min(1, (now - start) / 400);
+    el.textContent = Math.round(from + (to - from) * k);
+    if (k < 1) requestAnimationFrame(tick);
+  })(start);
+}
+function render() {
+  document.querySelectorAll(".step").forEach((li) => {
+    const n = +li.dataset.step;
+    li.className = "step " + (n < game.step ? "done" : n === game.step ? "current" : "locked");
+    li.querySelector(".node").textContent = n < game.step ? "✓" : n === game.step ? n : "🔒";
+  });
+  $("bar").style.width = ((game.step - 1) / 5) * 100 + "%";
+  document.querySelector('[role="progressbar"]').setAttribute("aria-valuenow", game.step - 1);
+  $("xp").textContent = game.xp;
+  if (game.account) $("account").textContent = game.account;
+  document.querySelectorAll(".choice").forEach((c) => c.setAttribute("aria-pressed", c.dataset.kind === game.kind));
+  if (game.kind) renderFields();
+}
+function complete(n, line) {
+  if (game.step !== n) return;
+  game.step = n + 1; game.xp += XP[n]; save();
+  render(); countXp(game.xp); ding(true); party(n === 5);
+  mood("happy", line);
+  const next = document.querySelector(`.step[data-step="${n + 1}"]`);
+  if (next) setTimeout(() => next.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" }), 350);
+}
+function fail(card, line, detail) {
+  card.classList.remove("shake"); void card.offsetWidth; card.classList.add("shake");
+  ding(false); mood("sad", line, 2200); toast(detail, true);
+}
+
+// ---- step 1: wallet ----
+const RABET_URL = "https://rabet.io";
+window.addEventListener("load", () => setTimeout(() => { if (!window.rabet) $("noRabet").hidden = false; }, 1000));
+$("connect").onclick = async (e) => {
+  if (!window.rabet) {
+    $("noRabet").hidden = false; window.open(RABET_URL, "_blank", "noopener");
+    return fail(e.target.closest(".card"), "Necesitas la wallet Rabet 🙈", "Instala Rabet y recarga la página");
+  }
+  try {
+    const { publicKey } = await window.rabet.connect();
+    game.account = publicKey; save();
+    complete(1, "¡Conectado! Ahora dime quién eres");
+  } catch (err) {
+    fail(e.target.closest(".card"), "Rabet no aceptó la conexión", String(err.message || err));
+  }
+};
+
+// ---- step 2: who ----
+document.querySelectorAll(".choice").forEach((c) => (c.onclick = () => {
+  game.kind = c.dataset.kind; save(); render();
+  complete(2, game.kind === "Donor" ? "¡Un donante! Vamos con tu KYC" : "¡Una fundación! Vamos con tu KYB");
+}));
+
