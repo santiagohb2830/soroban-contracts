@@ -11,11 +11,11 @@
     --blue: #1E42D8; --blue-d: #1531A8; --green: #22C55E; --green-d: #16A34A;
     --red: #EF4444; --red-d: #DC2626; --gold: #F59E0B; --gold-d: #D97706;
     --bg: #F8FAFC; --card: #FFFFFF; --ink: #0F172A; --muted: #64748B; --line: #E2E8F0;
-    --lock: #CBD5E1; --lock-d: #94A3B8;
+    --lock: #CBD5E1; --lock-d: #94A3B8; --link: #1E42D8;
   }
   @media (prefers-color-scheme: dark) {
     :root { --bg: #0B1120; --card: #131C31; --ink: #F1F5F9; --muted: #94A3B8; --line: #1E293B;
-            --lock: #334155; --lock-d: #1E293B; }
+            --lock: #334155; --lock-d: #1E293B; --link: #7C93FF; }
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; overflow-x: hidden; }
@@ -40,7 +40,7 @@
   /* Hero */
   .hero { text-align: center; padding: 16px 0 8px; }
   .hero h1 { font-size: clamp(28px, 7vw, 40px); font-weight: 900; line-height: 1.1; margin: 8px 0; letter-spacing: -.5px; }
-  .hero h1 span { color: var(--blue); }
+  .hero h1 span { color: var(--link); }
   .hero p { color: var(--muted); margin: 0 auto 8px; max-width: 420px; }
   .bubble { display: inline-block; background: var(--card); border: 2px solid var(--line); border-radius: 16px;
             padding: 8px 14px; margin-bottom: 4px; font-weight: 800; position: relative; min-height: 40px; }
@@ -115,7 +115,7 @@
   .hash small { display: block; font-family: Nunito, sans-serif; color: var(--muted); font-weight: 800; margin-bottom: 2px; }
   .mono { font-family: ui-monospace, Consolas, monospace; font-size: 13px; word-break: break-all; }
   .note { font-size: 13px; color: var(--muted); font-weight: 600; margin-top: 10px; }
-  .note a { color: var(--blue); }
+  .note a, .warn a { color: var(--link); }
   .warn { color: var(--red); font-weight: 800; font-size: 14px; margin-top: 10px; }
 
   .seal { display: none; margin: 4px auto 12px; width: 150px; height: 150px; border-radius: 50%; place-items: center; text-align: center;
@@ -130,7 +130,7 @@
   .toast.show { transform: translate(-50%, 0); }
   .toast.bad { background: var(--red); color: #fff; }
   footer { text-align: center; color: var(--muted); font-size: 13px; font-weight: 600; margin-top: 16px; }
-  footer a { color: var(--blue); }
+  footer a { color: var(--link); }
 
   @keyframes breathe { 0%,100% { transform: scale(1,1); } 50% { transform: scale(1.03,.97); } }
   @keyframes blink { 50% { transform: scaleY(1); } }
