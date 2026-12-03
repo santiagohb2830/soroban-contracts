@@ -57,5 +57,41 @@
     <div id="log"></div>
   </section>
 </main>
+<script src="https://unpkg.com/@stellar/stellar-sdk/dist/stellar-sdk.min.js"></script>
+<script>
+// Testnet instance from deployments/testnet.json.
+const CONTRACT_ID = "CBCFWP6Y6WDQULHV4CBRISSQYFLW5KBUWP7T2Z5SQYRDQS53LN4TCXGQ";
+const RPC_URL = "https://soroban-testnet.stellar.org";
+const S = window.StellarSdk;
+const Rpc = S.rpc || S.SorobanRpc;
+const server = new Rpc.Server(RPC_URL);
+const PASSPHRASE = S.Networks.TESTNET;
+const $ = (id) => document.getElementById(id);
+let account = null;
+
+function log(msg, cls) {
+  const line = document.createElement("div");
+  if (cls) line.className = cls;
+  line.textContent = new Date().toLocaleTimeString() + "  " + msg;
+  $("log").prepend(line);
+}
+
+$("connect").onclick = async () => {
+  if (!window.rabet) {
+    log("Rabet no está instalado. Instala la extensión y recarga la página.", "bad");
+    return;
+  }
+  try {
+    const { publicKey } = await window.rabet.connect();
+    account = publicKey;
+    $("account").textContent = publicKey;
+    $("submit").disabled = false;
+    $("check").disabled = false;
+    log("Conectado: " + publicKey, "ok");
+  } catch (e) {
+    log("Rabet rechazó la conexión: " + (e.message || e), "bad");
+  }
+};
+</script>
 </body>
 </html>
