@@ -7,6 +7,13 @@ use crate::types::Error;
 // recognise it: only the SHA-256 of the SEP-12 fields is stored.
 contractmeta!(key = "identity_schema", val = "sep-12-hash/1");
 
+// Child modules, so their `#[contractimpl]` blocks can reach the private
+// fields of the client generated here.
+#[path = "queries.rs"]
+mod queries;
+#[path = "verification.rs"]
+mod verification;
+
 #[contract]
 pub struct IdentityRegistry;
 
