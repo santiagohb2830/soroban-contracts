@@ -11,6 +11,8 @@ contractmeta!(key = "identity_schema", val = "sep-12-hash/1");
 // fields of the client generated here.
 #[path = "queries.rs"]
 mod queries;
+#[path = "submission.rs"]
+mod submission;
 #[path = "verification.rs"]
 mod verification;
 
