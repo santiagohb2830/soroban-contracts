@@ -1,0 +1,13 @@
+//! Audit events emitted by the identity registry.
+
+use soroban_sdk::{contractevent, Address, BytesN};
+
+use crate::types::Kind;
+
+#[contractevent]
+pub struct IdentitySubmitted {
+    #[topic]
+    pub addr: Address,
+    pub kind: Kind,
+    pub data_hash: BytesN<32>,
+}

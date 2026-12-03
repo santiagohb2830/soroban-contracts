@@ -9,6 +9,7 @@
 use soroban_sdk::{contractimpl, Address, BytesN, Env};
 
 use crate::contract::{IdentityRegistry, IdentityRegistryArgs, IdentityRegistryClient};
+use crate::events::IdentitySubmitted;
 use crate::storage;
 use crate::types::{Error, Kind, Record, Status};
 
@@ -46,5 +47,11 @@ fn submit(env: &Env, who: &Address, kind: Kind, data_hash: BytesN<32>) -> Result
         updated_ledger: env.ledger().sequence(),
     };
     storage::set_record(env, who, &record);
+    IdentitySubmitted {
+        addr: who.clone(),
+        kind: record.kind,
+        data_hash: record.data_hash,
+    }
+    .publish(env);
     Ok(())
 }

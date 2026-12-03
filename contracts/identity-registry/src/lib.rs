@@ -14,11 +14,14 @@
 #![no_std]
 
 mod contract;
+mod events;
 mod storage;
 mod types;
 
 #[cfg(test)]
 mod test;
+#[cfg(test)]
+mod test_events;
 #[cfg(test)]
 mod test_integration;
 #[cfg(test)]
