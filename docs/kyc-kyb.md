@@ -46,3 +46,19 @@ status: Verified ──► any contract or app calls is_verified(addr, kind)
 
 A verifier that later finds a problem calls `revoke`. A rejected or revoked address may submit
 again with corrected data.
+
+## Privacy: only hashes on the ledger
+
+The registry follows the same rule as the rest of Truway: the public record keeps values, codes
+and hashes; personal data stays off the ledger.
+
+| Data | Where | Who sees it |
+|---|---|---|
+| SEP-12 fields (name, ID, NIT, address) | KYC server, off the ledger | The verifier and the owner |
+| `data_hash` (SHA-256 of those fields) | Ledger | Anyone |
+| Status, verifier and ledger of the last change | Ledger | Anyone |
+| Kind (`Donor` or `Org`) | Ledger | Anyone |
+
+Anyone holding the original fields can check they match `data_hash`; nobody can recover the
+fields from the hash. If a person's data must be erased, it is deleted from the KYC server and
+the record is revoked: what stays on the ledger identifies no one.
