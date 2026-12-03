@@ -27,4 +27,26 @@ impl IdentityRegistry {
         storage::set_admin(&env, &admin);
         Ok(())
     }
+
+    /// Appoints a verifier, for example a federation that audits its member
+    /// associations. Signed by the admin.
+    pub fn add_verifier(env: Env, verifier: Address) -> Result<(), Error> {
+        require_admin(&env)?;
+        storage::set_verifier(&env, &verifier);
+        Ok(())
+    }
+
+    /// Removes a verifier. Records it already decided keep their status.
+    pub fn remove_verifier(env: Env, verifier: Address) -> Result<(), Error> {
+        require_admin(&env)?;
+        storage::remove_verifier(&env, &verifier);
+        Ok(())
+    }
+}
+
+/// Requires the admin's signature on the current call.
+fn require_admin(env: &Env) -> Result<Address, Error> {
+    let admin = storage::admin(env).ok_or(Error::NotInitialized)?;
+    admin.require_auth();
+    Ok(admin)
 }
