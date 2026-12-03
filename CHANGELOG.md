@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `identity-registry` 0.1.0, KYC and KYB on Stellar: donors and organisations submit the SHA-256
+  of their SEP-12 data, an admin appoints verifiers, verifiers verify, reject or revoke, and
+  other contracts ask `is_verified`. No personal data on the ledger (`docs/kyc-kyb.md`).
 - `budget-treasury` 0.4.0, reference implementation of Proof of Spend (`proof-of-spend/1`):
   budget lines per project, line and funding source with an accounting code and a currency;
   `RecordExpense` for expenses paid outside the ledger and `Pay` for payments from funds held in
