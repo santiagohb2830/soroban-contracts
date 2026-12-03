@@ -373,3 +373,88 @@ document.querySelectorAll(".choice").forEach((c) => (c.onclick = () => {
   complete(2, game.kind === "Donor" ? "¡Un donante! Vamos con tu KYC" : "¡Una fundación! Vamos con tu KYB");
 }));
 
+// ---- step 3: fields and hash (same format as scripts/demo-kyc.sh) ----
+const FIELDS = {
+  Donor: [["first_name", "Nombre"], ["last_name", "Apellido"], ["id_type", "Tipo de documento (CC, CE, PA)"],
+          ["id_number", "Número de documento"], ["email_address", "Correo"]],
+  Org: [["organization.name", "Nombre de la organización"], ["organization.VAT_number", "NIT"],
+        ["organization.registration_number", "Matrícula / registro"], ["organization.registered_address", "Dirección"]],
+};
+let drawn = null;
+function renderFields() {
+  if (drawn === game.kind) return;
+  drawn = game.kind;
+  $("fields").innerHTML = "";
+  for (const [key, label] of FIELDS[game.kind]) {
+    const l = document.createElement("label"); l.textContent = label;
+    const i = document.createElement("input"); i.dataset.key = key; i.oninput = updateHash;
+    i.onfocus = () => mood("thinking", "Tranquilo, esto no sale de tu navegador 🤫");
+    l.appendChild(i); $("fields").appendChild(l);
+  }
+  updateHash();
+}
+async function sep12Hash() {
+  const data = {};
+  for (const input of $("fields").querySelectorAll("input")) data[input.dataset.key] = input.value.trim();
+  return new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(data))));
+}
+const hex = (b) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+async function updateHash() {
+  $("hash").innerHTML = "<small>Huella SHA-256 (esto es lo único que sale)</small>" + hex(await sep12Hash());
+}
+$("toSign").onclick = (e) => {
+  const empty = [...$("fields").querySelectorAll("input")].some((i) => !i.value.trim());
+  if (empty) return fail(e.target.closest(".card"), "Te faltan datos 🧐", "Completa todos los campos");
+  tru.classList.remove("thinking");
+  complete(3, "¡Esa es tu huella! Nadie puede leer tus datos en ella");
+};
+
+// ---- step 4: sign and send ----
+const ERRORS = { 1: "No autorizado", 2: "No es verificador", 3: "No encontrado",
+  4: "Esta cuenta ya tiene un registro pendiente o verificado", 5: "Ese cambio de estado no se permite",
+  6: "Un verificador no puede verificarse a sí mismo" };
+function explain(e) {
+  const text = String(e && (e.message || e)); const m = text.match(/Error\(Contract, #(\d+)\)/);
+  return m ? ERRORS[m[1]] || "Error " + m[1] : text;
+}
+async function invoke(method, ...args) {
+  const source = await server.getAccount(game.account);
+  const tx = new S.TransactionBuilder(source, { fee: S.BASE_FEE, networkPassphrase: PASSPHRASE })
+    .addOperation(new S.Contract(CONTRACT_ID).call(method, ...args)).setTimeout(120).build();
+  const prepared = await server.prepareTransaction(tx);
+  const { xdr } = await window.rabet.sign(prepared.toXDR(), "testnet");
+  const sent = await server.sendTransaction(S.TransactionBuilder.fromXDR(xdr, PASSPHRASE));
+  if (sent.status === "ERROR") throw new Error("La red rechazó la transacción");
+  for (let i = 0; i < 30; i++) {
+    const r = await server.getTransaction(sent.hash);
+    if (r.status === "SUCCESS") return sent.hash;
+    if (r.status === "FAILED") throw new Error("La transacción falló");
+    await new Promise((ok) => setTimeout(ok, 1000));
+  }
+  throw new Error("Sin confirmación todavía");
+}
+async function read(method, ...args) {
+  const source = await server.getAccount(game.account);
+  const tx = new S.TransactionBuilder(source, { fee: S.BASE_FEE, networkPassphrase: PASSPHRASE })
+    .addOperation(new S.Contract(CONTRACT_ID).call(method, ...args)).setTimeout(30).build();
+  const sim = await server.simulateTransaction(tx);
+  if (!Rpc.Api.isSimulationSuccess(sim)) throw new Error(sim.error || "simulación fallida");
+  return S.scValToNative(sim.result.retval);
+}
+$("submit").onclick = async (e) => {
+  const btn = e.target, card = btn.closest(".card");
+  if (!window.rabet || !game.account) return fail(card, "Primero conecta tu wallet", "Vuelve al paso 1");
+  btn.disabled = true; btn.textContent = "Esperando tu firma…"; mood("thinking", "Firmando en Rabet… ✍️");
+  try {
+    const method = game.kind === "Donor" ? "submit_kyc" : "submit_kyb";
+    const h = await invoke(method, new S.Address(game.account).toScVal(),
+                           S.nativeToScVal(await sep12Hash(), { type: "bytes" }));
+    $("txNote").innerHTML = `Transacción: <a target="_blank" rel="noopener" href="https://stellar.expert/explorer/testnet/tx/${h}">${h.slice(0, 10)}…</a>`;
+    tru.classList.remove("thinking");
+    complete(4, "¡Enviado! Tu huella ya está en Stellar 🚀");
+  } catch (err) {
+    tru.classList.remove("thinking");
+    fail(card, "Uy, no se pudo enviar", explain(err));
+  } finally { btn.disabled = false; btn.textContent = "Firmar y enviar a Stellar"; }
+};
+
