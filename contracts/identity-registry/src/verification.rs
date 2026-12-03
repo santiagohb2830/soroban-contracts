@@ -16,11 +16,10 @@
 //! Anything else fails with `InvalidStatus`.
 
 use soroban_sdk::{contractimpl, Address, Env};
-use truway_common::ttl;
 
 use crate::contract::{IdentityRegistry, IdentityRegistryArgs, IdentityRegistryClient};
-use crate::errors::Error;
-use crate::types::{DataKey, Record, Status};
+use crate::storage;
+use crate::types::{Error, Record, Status};
 
 #[contractimpl]
 impl IdentityRegistry {
@@ -53,20 +52,15 @@ fn decide(
     to: Status,
 ) -> Result<Record, Error> {
     verifier.require_auth();
-    if !IdentityRegistry::is_verifier(env.clone(), verifier.clone()) {
+    if !storage::is_verifier(env, verifier) {
         return Err(Error::NotVerifier);
     }
     // A verifier never decides on its own identity.
     if verifier == addr {
-        return Err(Error::NotVerifier);
+        return Err(Error::SelfVerification);
     }
 
-    let key = DataKey::Record(addr.clone());
-    let mut record: Record = env
-        .storage()
-        .persistent()
-        .get(&key)
-        .ok_or(Error::NotFound)?;
+    let mut record = storage::record(env, addr).ok_or(Error::NotFound)?;
     if record.status != from {
         return Err(Error::InvalidStatus);
     }
@@ -74,8 +68,6 @@ fn decide(
     record.status = to;
     record.verifier = Some(verifier.clone());
     record.updated_ledger = env.ledger().sequence();
-    env.storage().persistent().set(&key, &record);
-    ttl::extend_persistent(env, &key);
-    ttl::extend_instance(env);
+    storage::set_record(env, addr, &record);
     Ok(record)
 }

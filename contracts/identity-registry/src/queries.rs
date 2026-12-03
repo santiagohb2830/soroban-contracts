@@ -16,7 +16,8 @@ use soroban_sdk::{contractimpl, Address, Env};
 use truway_common::ttl;
 
 use crate::contract::{IdentityRegistry, IdentityRegistryArgs, IdentityRegistryClient};
-use crate::types::{DataKey, Kind, Record, Status};
+use crate::storage::DataKey;
+use crate::types::{Kind, Record, Status};
 
 #[contractimpl]
 impl IdentityRegistry {
