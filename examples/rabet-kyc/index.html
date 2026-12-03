@@ -32,6 +32,11 @@
     <h2>1. Conecta tu wallet</h2>
     <div>Cuenta: <span id="account" class="mono">sin conectar</span></div>
     <button id="connect">Conectar Rabet</button>
+    <div id="no-rabet" class="bad" hidden>
+      No encontramos la wallet Rabet en este navegador.
+      <a id="install-rabet" href="https://rabet.io" target="_blank" rel="noopener">Instalar Rabet</a>,
+      crea una cuenta en <b>Testnet</b> y vuelve a cargar esta página.
+    </div>
   </section>
 
   <section id="register">
@@ -76,11 +81,26 @@ function log(msg, cls) {
   $("log").prepend(line);
 }
 
+const RABET_URL = "https://rabet.io";
+
+// Without the extension, point the user to it instead of failing silently.
+function requireRabet() {
+  if (window.rabet) return true;
+  $("no-rabet").hidden = false;
+  log("Rabet no está instalado. Te abrimos la página para instalarlo.", "bad");
+  window.open(RABET_URL, "_blank", "noopener");
+  return false;
+}
+
+// Extensions inject a moment after load: check once the page settles.
+window.addEventListener("load", () => {
+  setTimeout(() => {
+    if (!window.rabet) $("no-rabet").hidden = false;
+  }, 1000);
+});
+
 $("connect").onclick = async () => {
-  if (!window.rabet) {
-    log("Rabet no está instalado. Instala la extensión y recarga la página.", "bad");
-    return;
-  }
+  if (!requireRabet()) return;
   try {
     const { publicKey } = await window.rabet.connect();
     account = publicKey;
