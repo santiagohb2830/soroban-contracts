@@ -169,13 +169,39 @@ $("submit").onclick = async () => {
   $("submit").disabled = true;
   try {
     const hash = await sep12Hash();
-    const hashTx = await invoke(method, new S.Address(account).toScVal(), S.xdr.ScVal.scvBytes(hash));
+    const hashTx = await invoke(method, new S.Address(account).toScVal(), S.nativeToScVal(hash, { type: "bytes" }));
     log(method + " confirmado. Estado: Pending, a la espera del verificador.", "ok");
     log("https://stellar.expert/explorer/testnet/tx/" + hashTx);
   } catch (e) {
     log(method + " falló: " + explain(e), "bad");
   } finally {
     $("submit").disabled = false;
+  }
+};
+// Read-only: simulated, never signed or sent.
+async function read(method, ...args) {
+  const source = await server.getAccount(account);
+  const tx = new S.TransactionBuilder(source, { fee: S.BASE_FEE, networkPassphrase: PASSPHRASE })
+    .addOperation(new S.Contract(CONTRACT_ID).call(method, ...args))
+    .setTimeout(30)
+    .build();
+  const sim = await server.simulateTransaction(tx);
+  if (!Rpc.Api.isSimulationSuccess(sim)) throw new Error(sim.error || "simulación fallida");
+  return S.scValToNative(sim.result.retval);
+}
+
+$("check").onclick = async () => {
+  const kind = $("kind").value;
+  const kindVal = S.xdr.ScVal.scvVec([S.xdr.ScVal.scvSymbol(kind)]);
+  try {
+    const ok = await read("is_verified", new S.Address(account).toScVal(), kindVal);
+    const record = await read("get_record", new S.Address(account).toScVal());
+    const status = record ? (Array.isArray(record.status) ? record.status[0] : record.status) : "sin registro";
+    $("state").textContent = (ok ? "Verificado ✓" : "No verificado") + " · " + status;
+    $("state").className = ok ? "ok" : "bad";
+    log("is_verified(" + kind + ") = " + ok + " · estado " + status, ok ? "ok" : "");
+  } catch (e) {
+    log("Consulta falló: " + explain(e), "bad");
   }
 };
 </script>
