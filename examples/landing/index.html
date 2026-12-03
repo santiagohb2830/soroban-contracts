@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Truway · Proof of Spend en Stellar</title>
+<meta name="description" content="Cada gasto vinculado a su presupuesto, su factura y las dos personas que lo aprobaron. Estándar abierto sobre Stellar, en testnet.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<nav class="nav" aria-label="Principal">
+  <div class="container">
+    <a class="brand" href="#top"><b>Truway</b><span>Proof of Spend</span></a>
+    <ul>
+      <li><a href="#flujo">Cómo funciona</a></li>
+      <li><a href="#firmas">Dos firmas</a></li>
+      <li><a href="#arquitectura">Arquitectura</a></li>
+    </ul>
+    <span class="chip">Testnet</span>
+    <a class="btn" href="#verificar">Verifica un registro</a>
+  </div>
+</nav>
+
+<main id="top">
+  <!-- Hero -->
+  <section class="hero">
+    <div class="container grid">
+      <div class="hero-copy">
+        <h1>Cada gasto con factura y dos firmas.</h1>
+        <p class="lede">Proof of Spend registra en Stellar en qué se gastó cada peso.</p>
+        <div class="actions">
+          <a class="btn" href="#verificar">Verifica un registro</a>
+          <a class="link" href="https://truway.gitbook.io" target="_blank" rel="noopener">Lee el estándar</a>
+        </div>
+      </div>
+      <aside class="hero-ledger" aria-label="Libro contable de ejemplo">
+        <div class="ledger">
+          <header><span>Útiles escolares 2027</span><span class="mono">Ejemplo · Testnet</span></header>
+          <ol id="ledger">
+            <li><div class="row"><b>Fondeo</b><span class="mono">12.000,00 USDC</span></div><span class="hash mono" data-text="project_funded|Fundación Aurora|12000.00">sha256 · project_funded</span></li>
+            <li><div class="row"><b>Línea de presupuesto</b><span class="mono">4.500,00</span></div><span class="hash mono" data-text="budget_set|Útiles escolares|4500.00">sha256 · budget_set</span></li>
+            <li><div class="row"><b>Gasto propuesto</b><span class="mono">1.840,00</span></div><span class="hash mono" data-text="propose|Papelería El Norte|1840.00">sha256 · propose</span></li>
+            <li><div class="row"><b>Aprobado · 2 de 2</b><span class="mono">firma 2</span></div><span class="hash mono" data-text="approve|2/2">sha256 · approve</span></li>
+            <li><div class="row"><b>Pago ejecutado</b><span class="mono">1.840,00 USDC</span></div><span class="hash mono" data-text="payment_executed|1840.00">sha256 · payment_executed</span></li>
+          </ol>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- Money trail -->
+  <section class="section" id="flujo">
+    <div class="container">
+      <h2>Del financiador a la última milla</h2>
+      <p class="lede">Una transferencia prueba que el dinero se movió. Proof of Spend prueba en qué se gastó.</p>
+      <div class="trail">
+        <div class="trail-col">
+        <svg class="trail-line" id="trailLine" aria-hidden="true"><line x1="1" y1="0" x2="1" y2="100%"/><line class="draw" id="trailDraw" x1="1" y1="0" x2="1" y2="100%"/></svg>
+        <ol class="trail-steps" id="trail">
+          <li data-fn="fund" data-event="project_funded" data-who="Fundación Aurora (ejemplo)" data-data="12.000,00 USDC al proyecto"><span class="dot"></span><h3>El financiador fondea</h3><p>Entra al contrato, marcado por proyecto y fuente.</p></li>
+          <li data-fn="propose · approve" data-event="budget_set" data-who="Dos miembros de la organización" data-data="Línea «Útiles escolares» · 4.500,00 USDC"><span class="dot"></span><h3>Se fija la línea de presupuesto</h3><p>Cuánto puede gastar esa fuente en esa línea.</p></li>
+          <li data-fn="propose" data-event="—" data-who="Operadora de campo" data-data="Papelería El Norte · 1.840,00 USDC"><span class="dot"></span><h3>Una operadora propone el gasto</h3><p>Con la línea, la fuente, el monto y la factura.</p></li>
+          <li data-fn="approve" data-event="proposal_executed" data-who="Aprobador, distinto de quien propuso" data-data="Firma 2 de 2"><span class="dot"></span><h3>Otro miembro lo aprueba</h3><p>El contrato vuelve a revisar todo antes de ejecutar.</p></li>
+          <li data-fn="receipt_hash" data-event="—" data-who="El contrato" data-data="SHA-256 de la factura · un documento, un registro"><span class="dot"></span><h3>Se ancla la factura</h3><p>Su huella queda en el registro y no se puede reutilizar.</p></li>
+          <li data-fn="Pay" data-event="payment_executed" data-who="Contrato → proveedor" data-data="1.840,00 USDC"><span class="dot"></span><h3>Se paga al proveedor</h3><p>El pago descuenta de la línea y de la fuente.</p></li>
+          <li data-fn="receipt_use" data-event="—" data-who="Cualquiera, sin cuenta" data-data="Huella de la factura → id del registro"><span class="dot"></span><h3>Cualquiera lo verifica</h3><p>Financiadores, auditores y entes de control, sin pedir permiso.</p></li>
+        </ol>
+        </div>
+        <div class="trail-detail" aria-live="polite">
+          <div class="detail">
+            <header><h3 id="dTitle">El financiador fondea</h3><span class="mono muted" id="dStep">1 / 7</span></header>
+            <dl class="fade" id="dBody">
+              <dt>Quién</dt><dd id="dWho">Fundación Aurora (ejemplo)</dd>
+              <dt>Función</dt><dd class="mono" id="dFn">fund</dd>
+              <dt>Evento</dt><dd class="mono" id="dEvent">project_funded</dd>
+              <dt>Dato</dt><dd class="mono" id="dData">12.000,00 USDC al proyecto</dd>
+            </dl>
+          </div>
+          <p class="fine">Montos y nombres de ejemplo. Funciones y eventos reales de <code>budget-treasury</code>.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Two signatures -->
+  <section class="section" id="firmas">
+    <div class="container">
+      <h2>Nadie aprueba su propio gasto</h2>
+      <p class="lede">Cada línea, gasto y pago lo propone un miembro y lo aprueba otro. Truway nunca es miembro: no puede mover fondos.</p>
+      <div class="sigs">
+        <div class="sig">
+          <p class="who">Firma 1 · Coordinadora</p>
+          <h3>Propone</h3>
+          <p class="mark" id="mark1">sin firmar</p>
+          <button class="btn" id="sign1">Proponer el gasto</button>
+        </div>
+        <div class="sig">
+          <p class="who">Firma 2 · Aprobador</p>
+          <h3>Aprueba</h3>
+          <p class="mark" id="mark2">sin firmar</p>
+          <button class="btn" id="sign2" disabled>Aprobar</button>
+          <button class="btn secondary" id="selfApprove" disabled>Aprobar con la llave de la coordinadora</button>
+        </div>
+        <div class="sig">
+          <p class="who">Registro</p>
+          <h3>Papelería El Norte · <span class="num">1.840,00</span></h3>
+          <span class="record-state" id="recState">Sin propuesta</span>
+          <div class="converge" id="converge" aria-hidden="true"><i class="l"></i><i class="r"></i></div>
+          <p class="rule-note" id="ruleNote" aria-live="polite"></p>
+          <button class="btn secondary" id="sigReset">Repetir</button>
+        </div>
+      </div>
+      <div class="figures" id="figures">
+        <div class="figure"><strong data-to="2">2</strong><span>firmas distintas por cada línea, gasto y pago</span></div>
+        <div class="figure"><strong data-to="256">256</strong><span>bits de huella SHA-256 por documento</span></div>
+        <div class="figure"><strong data-to="1">1</strong><span>registro por documento en cada tesorería</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Verification -->
+  <section class="section" id="verificar">
+    <div class="container">
+      <h2>Comprueba una factura en tu navegador</h2>
+      <p class="lede">La huella se calcula aquí mismo. El archivo no sale de tu equipo.</p>
+      <div class="verify">
+        <label class="drop" id="drop" for="file">
+          <input type="file" id="file">
+          <span><strong>Suelta un archivo aquí</strong><span class="muted">o haz clic para elegirlo. Prueba con la <a id="sample" download="factura-ejemplo-papeleria-el-norte.txt">factura de ejemplo</a>.</span></span>
+        </label>
+        <div>
+          <div class="compare" aria-live="polite">
+            <div><small>Huella registrada (ejemplo)</small><span class="mono" id="expected">calculando…</span></div>
+            <div><small>Huella de tu archivo</small><span class="mono" id="actual">—</span></div>
+            <div><small>Resultado</small><span class="verdict" id="verdict">Esperando un archivo</span></div>
+          </div>
+          <ul class="real-links">
+            <li><a href="https://stellar.expert/explorer/testnet/tx/ce2e11245a3c05612a1e2aa4f28eefd1961e6e0464fe03da29d5bb07b8b66c06" target="_blank" rel="noopener">Gasto real aprobado por un segundo miembro</a> <span class="muted">· testnet</span></li>
+            <li><a href="https://stellar.expert/explorer/testnet/contract/CCDKD5G2OPQUCAWODXWR7JPZJWENNZMKQU5E3J6HSPIUY5ZFWC3QWWZN" target="_blank" rel="noopener">Contrato <span class="mono">budget-treasury</span></a> <span class="muted">· testnet</span></li>
+            <li><a href="https://stellar.expert/explorer/testnet/contract/CBCFWP6Y6WDQULHV4CBRISSQYFLW5KBUWP7T2Z5SQYRDQS53LN4TCXGQ" target="_blank" rel="noopener">Contrato <span class="mono">identity-registry</span> (KYC/KYB)</a> <span class="muted">· testnet</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Architecture -->
+  <section class="section" id="arquitectura">
+    <div class="container">
+      <h2>Quién firma, quién guarda, quién lee</h2>
+      <p class="lede">Pasa el cursor o el foco por un componente para ver sus flujos.</p>
+      <div class="arch" id="arch">
+        <svg viewBox="0 0 1072 368" role="img" aria-labelledby="archTitle archDesc">
+          <title id="archTitle">Arquitectura de Truway Proof of Spend</title>
+          <desc id="archDesc">Los miembros firman; la plataforma arma transacciones hacia budget-treasury, que emite eventos que leen financiadores y auditores; un verificador aprueba identidades en identity-registry, que cualquiera consulta.</desc>
+          <defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L8 4 L0 8 Z" class="arrowhead"/></marker></defs>
+
+          <g class="edge" data-a="members" data-b="platform"><path d="M208 88 H300" marker-end="url(#arrow)"/><rect class="mask" x="228" y="60" width="52" height="16"/><text x="254" y="72" text-anchor="middle">firman</text></g>
+          <g class="edge" data-a="platform" data-b="treasury"><path d="M488 88 H580" marker-end="url(#arrow)"/><rect class="mask" x="496" y="60" width="76" height="16"/><text x="534" y="72" text-anchor="middle">arma la tx</text></g>
+          <g class="edge" data-a="treasury" data-b="events"><path d="M768 88 H860" marker-end="url(#arrow)"/><rect class="mask" x="792" y="60" width="44" height="16"/><text x="814" y="72" text-anchor="middle">emite</text></g>
+          <g class="edge" data-a="events" data-b="readers"><path d="M956 128 V248" marker-end="url(#arrow)"/><rect class="mask" x="964" y="180" width="36" height="16"/><text x="982" y="192" text-anchor="middle">leen</text></g>
+          <g class="edge" data-a="verifier" data-b="identity"><path d="M488 296 H580" marker-end="url(#arrow)"/><rect class="mask" x="504" y="268" width="60" height="16"/><text x="534" y="280" text-anchor="middle">aprueba</text></g>
+          <g class="edge" data-a="identity" data-b="readers"><path d="M768 296 H860" marker-end="url(#arrow)"/><rect class="mask" x="780" y="268" width="68" height="16"/><text x="814" y="280" text-anchor="middle">is_verified</text></g>
+
+          <g class="node" data-id="members" tabindex="0"><rect x="24" y="48" width="184" height="80" rx="6"/><text x="40" y="80">Miembros</text><text class="sub" x="40" y="104">admin · aprobador · operador</text></g>
+          <g class="node" data-id="platform" tabindex="0"><rect x="304" y="48" width="184" height="80" rx="6"/><text x="320" y="80">Plataforma Truway</text><text class="sub" x="320" y="104">nunca es miembro</text></g>
+          <g class="node focal" data-id="treasury" tabindex="0"><rect x="584" y="48" width="184" height="80" rx="6"/><text class="code" x="600" y="80">budget-treasury</text><text class="sub" x="600" y="104">una por organización</text></g>
+          <g class="node" data-id="events" tabindex="0"><rect x="864" y="48" width="184" height="80" rx="6"/><text x="880" y="80">Eventos</text><text class="sub" x="880" y="104">proof-of-spend/1</text></g>
+          <g class="node" data-id="verifier" tabindex="0"><rect x="304" y="256" width="184" height="80" rx="6"/><text x="320" y="288">Verificador</text><text class="sub" x="320" y="312">KYC · KYB</text></g>
+          <g class="node" data-id="identity" tabindex="0"><rect x="584" y="256" width="184" height="80" rx="6"/><text class="code" x="600" y="288">identity-registry</text><text class="sub" x="600" y="312">solo huellas SHA-256</text></g>
+          <g class="node" data-id="readers" tabindex="0"><rect x="864" y="256" width="184" height="80" rx="6"/><text x="880" y="288">Lectores</text><text class="sub" x="880" y="312">financiadores · auditores</text></g>
+        </svg>
+      </div>
+      <div class="arch-legend"><span>Basado en <code>docs/architecture.md</code> y <code>contracts/</code>.</span></div>
+    </div>
+  </section>
+
+  <!-- Close -->
+  <section class="close">
+    <div class="container">
+      <h2>Comprueba un registro real en testnet</h2>
+      <p class="lede">Pre-release: los contratos corren solo en testnet.</p>
+      <div class="actions">
+        <a class="btn" href="https://stellar.expert/explorer/testnet/tx/ce2e11245a3c05612a1e2aa4f28eefd1961e6e0464fe03da29d5bb07b8b66c06" target="_blank" rel="noopener">Verifica un registro</a>
+        <a class="link" href="https://truway.gitbook.io" target="_blank" rel="noopener">Lee la documentación</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="container">
+    <span>Truway · estándar abierto Proof of Spend sobre Stellar</span>
+  </div>
+</footer>
+
+<script src="app.js" defer></script>
+</body>
+</html>
