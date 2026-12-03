@@ -54,6 +54,52 @@ invoke() {
     --network "$NETWORK" -- "$@"
 }
 
+# Records the new instance under "identity-registry" in
+# deployments/testnet.json; a previous entry is moved to "retired".
+record_deployment() {
+  local wasm="$1" py
+  py=$(command -v python3 || command -v python) || {
+    echo "  (python not found: add $contract_id to deployments/testnet.json by hand)" >&2
+    return 0
+  }
+  local wasm_hash
+  if command -v sha256sum >/dev/null 2>&1; then
+    wasm_hash=$(sha256sum "$wasm" | cut -d' ' -f1)
+  else
+    wasm_hash=$(shasum -a 256 "$wasm" | cut -d' ' -f1)
+  fi
+  CONTRACT_ID="$contract_id" WASM_HASH="$wasm_hash" \
+  SOURCE_COMMIT="$(git rev-parse --short HEAD)" ADMIN="$ADMIN" VERIFIER="$VERIFIER" \
+    "$py" - deployments/testnet.json <<'PY'
+import datetime, json, os, sys
+path = sys.argv[1]
+with open(path, encoding="utf-8") as f:
+    manifest = json.load(f)
+entry = {
+    "contract_id": os.environ["CONTRACT_ID"],
+    "wasm_hash": os.environ["WASM_HASH"],
+    "source_commit": os.environ["SOURCE_COMMIT"],
+    "version": "0.1.0",
+    "deployed_at": datetime.date.today().isoformat(),
+    "deployed_by": "scripts/demo-kyc.sh (demo identity kyc-admin)",
+    "admin": os.environ["ADMIN"],
+    "verifiers": [os.environ["VERIFIER"]],
+    "identity_schema": "sep-12-hash/1",
+    "purpose": "KYC/KYB demo for Legacy Ledger: demo donor and organisation verified by a demo Fecolsure key. Demo data only.",
+    "build_verified": False,
+}
+old = manifest["contracts"].get("identity-registry")
+if old and old.get("contract_id") and old["contract_id"] != entry["contract_id"]:
+    old["superseded_by"] = entry["contract_id"]
+    manifest.setdefault("retired", {})["identity-registry-" + str(old.get("source_commit"))] = old
+manifest["contracts"]["identity-registry"] = entry
+with open(path, "w", encoding="utf-8", newline="\n") as f:
+    json.dump(manifest, f, indent=2, ensure_ascii=False)
+    f.write("\n")
+PY
+  echo "  registrado en deployments/testnet.json (revisar y hacer commit)"
+}
+
 step "1. Identidades en testnet (fondeadas con Friendbot)"
 ADMIN=$(identity kyc-admin)
 VERIFIER=$(identity kyc-fecolsure)
@@ -71,6 +117,7 @@ if [ -z "$contract_id" ]; then
   contract_id=$(stellar contract deploy --wasm "$wasm" \
     --source-account kyc-admin --network "$NETWORK")
   echo "  contract_id $contract_id"
+  record_deployment "$wasm"
 
   step "3. init y add_verifier (Fecolsure)"
   invoke kyc-admin init --admin "$ADMIN"
