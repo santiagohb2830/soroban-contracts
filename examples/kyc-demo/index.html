@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>truway · Demo KYC/KYB paso a paso</title>
+<title>truway · Verificación KYB</title>
 <link rel="icon" href="../kyc-web/assets/truway-mark.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -20,11 +20,11 @@
       <img src="../kyc-web/assets/truway-mark.svg" alt="" width="26" height="26">
       <b>truway</b>
       <span class="sep"></span>
-      <span class="product">Demo paso a paso</span>
+      <span class="product">Verificación KYB</span>
     </a>
     <nav>
       <span class="net"><i></i>Stellar · Testnet</span>
-      <button class="pill ghosty" id="reset">Reiniciar demo</button>
+      <button class="pill ghosty" id="reset">Reiniciar</button>
       <button class="pill" id="runAll">Ejecutar todo</button>
     </nav>
   </div>
@@ -32,14 +32,10 @@
 
 <div class="dwrap">
   <main>
-    <p class="eyebrow r">identity-registry · Guía de prueba</p>
-    <h1 class="r">La demo completa, <em>sin terminal</em></h1>
-    <p class="sub r">Cada paso de <code>docs/demo-kyc-paso-a-paso.md</code> se ejecuta aquí contra Stellar testnet. Las llaves del admin y del verificador se crean en este navegador y solo sirven en la red de prueba.</p>
-
-    <h2 class="group r">Preparación</h2>
-    <ol class="dsteps" id="setup"></ol>
-
-    <h2 class="group r">Flujo completo</h2>
+    <p class="eyebrow r">identity-registry · Stellar testnet</p>
+    <h1 class="r">Registro y verificación de una <em>organización</em></h1>
+    <p class="sub r">La organización envía la huella de sus datos y Fecolsure decide. Cada paso queda registrado en Stellar.</p>
+    <div class="prep r" id="prep"><i></i><span id="prepText">Preparando el entorno de prueba…</span><button class="linkbtn" id="prepRetry" hidden>Reintentar</button></div>
     <ol class="dsteps" id="flow"></ol>
   </main>
 
@@ -62,7 +58,7 @@
       <ul class="actors" id="actors">
         <li data-role="admin"><span class="av">A</span><span><b>Admin</b><span class="mono" data-addr>sin crear</span></span></li>
         <li data-role="verifier"><span class="av">F</span><span><b>Fecolsure · verificador</b><span class="mono" data-addr>sin crear</span></span></li>
-        <li data-role="org"><span class="av">O</span><span><b>Organización</b><span class="mono" data-addr>sin elegir</span></span></li>
+        <li data-role="org"><span class="av">O</span><span><b>Organización</b><span class="mono" data-addr>sin elegir</span></span><button class="linkbtn" id="useRabet" title="Firmar como organización con tu wallet">Usar mi Rabet</button></li>
         <li data-role="contract"><span class="av">C</span><span><b>Contrato</b><span class="mono" data-addr>sin desplegar</span></span></li>
       </ul>
     </div>
@@ -75,7 +71,7 @@
 </div>
 
 <footer>
-  <span>truway · Demo de identity-registry · las llaves de esta página son de prueba</span>
+  <span>truway · identity-registry en testnet · las llaves de esta página son de prueba</span>
   <span class="pw"><img src="../kyc-web/assets/stellar.svg" alt="Stellar">Powered by Stellar · Testnet</span>
 </footer>
 

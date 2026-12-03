@@ -1,5 +1,5 @@
-// Demo console for docs/demo-kyc-paso-a-paso.md: every terminal step runs in the
-// browser against Stellar testnet. The admin and verifier keys are generated
+// Web version of docs/demo-kyc-paso-a-paso.md: the main steps are visible and
+// the setup and rule checks run in the background, against Stellar testnet. The admin and verifier keys are generated
 // here, funded with Friendbot and kept in localStorage: testnet only.
 
 const RPC_URL = "https://soroban-testnet.stellar.org";
@@ -21,8 +21,9 @@ const STATUS_ES = { Pending: "PENDIENTE", Verified: "VERIFICADA", Rejected: "REC
 
 // ---------- state ----------
 const KEY = "truway-kyc-demo";
-let st = { admin: null, verifier: null, org: null, contract: null, done: {}, log: [] };
-try { st = { ...st, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch {}
+let st = { v: 2, admin: null, verifier: null, org: null, contract: null, done: {}, log: [] };
+// Progress saved by an older layout of this page does not match these steps: start clean.
+try { const saved = JSON.parse(localStorage.getItem(KEY) || "{}"); if (saved.v === 2) st = { ...st, ...saved }; } catch {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
 const pub = (secret) => S.Keypair.fromSecret(secret).publicKey();
 const A = () => st.admin && pub(st.admin);
@@ -109,8 +110,9 @@ async function sep12(fields) {
 const hex = (u8) => Array.from(u8, (b) => b.toString(16).padStart(2, "0")).join("");
 
 // ---------- UI helpers ----------
-function log(label, res) {
-  st.log.unshift({ label, hash: res && res.hash, err: res && !res.ok ? (res.code ? "#" + res.code + " " + (ERR[res.code] || "") : "error") : null });
+function log(label, res, isRule) {
+  const code = res && res.code ? "#" + res.code + " " + (ERR[res.code] || "") : "error";
+  st.log.unshift({ label, hash: res && res.hash, rule: isRule ? code : null, err: !isRule && res && !res.ok ? code : null });
   st.log = st.log.slice(0, 40); save(); renderLog();
 }
 function renderLog() {
@@ -119,9 +121,10 @@ function renderLog() {
   for (const e of st.log) {
     const li = document.createElement("li");
     if (e.err) li.className = "err";
+    if (e.rule) li.className = "rule";
     const b = document.createElement("b"); b.textContent = e.label; li.appendChild(b);
     if (e.hash) { const a = document.createElement("a"); a.href = EXPERT + "/tx/" + e.hash; a.target = "_blank"; a.rel = "noopener"; a.textContent = e.hash.slice(0, 8) + "…"; li.appendChild(a); }
-    else if (e.err) { const s = document.createElement("span"); s.textContent = e.err; li.appendChild(s); }
+    else if (e.err || e.rule) { const s = document.createElement("span"); s.textContent = e.rule ? "rechazo esperado" : e.err; li.appendChild(s); }
     ol.appendChild(li);
   }
 }
@@ -173,141 +176,141 @@ const orgForm = (prefix, data) => () => {
   return wrap;
 };
 const formData = (li) => { const d = {}; li.querySelectorAll(".mform input").forEach((i) => (d[i.dataset.key] = i.value.trim())); return d; };
-const expectErr = (code) => async (res) => res.ok ? [false, "Se envió, pero se esperaba el error #" + code + "."]
-  : res.code === code ? [true, `Rechazado por el contrato: <b>${ERR[code]} (#${code})</b>, como se esperaba. No se envió nada a la red.`]
-  : [false, "Otro error: " + (res.code ? ERR[res.code] + " (#" + res.code + ")" : res.error)];
-const expectOk = (status) => async (res) => {
-  if (!res.ok) return [false, "Falló: " + (res.code ? ERR[res.code] + " (#" + res.code + ")" : res.error)];
-  const r = status ? await record() : null;
-  if (status && (!r || r.status !== status)) return [false, "Se envió, pero el estado es " + (r ? r.status : "sin registro")];
-  return [true, `Confirmado en Stellar${status ? " · estado <b>" + STATUS_ES[status] + "</b>" : ""} · <a href="${EXPERT}/tx/${res.hash}" target="_blank" rel="noopener">ver transacción</a>`];
-};
-
-const SETUP = [
-  { id: "keys", title: "Crear las llaves de prueba", roles: ["admin", "verifier"], expect: "Dos cuentas fondeadas",
-    desc: "Se crean en este navegador la cuenta del admin, que nombra verificadores, y la de Fecolsure, el verificador. Friendbot les carga XLM de prueba.",
-    run: async () => {
-      st.admin = st.admin || S.Keypair.random().secret(); st.verifier = st.verifier || S.Keypair.random().secret(); save();
-      await Promise.all([fund(A()), fund(V())]); renderActors();
-      return [true, `Admin <span class="mono">${short(A())}</span> y Fecolsure <span class="mono">${short(V())}</span> listos.`];
-    } },
-  { id: "deploy", title: "Desplegar tu instancia del contrato", roles: ["admin"], expect: "Dirección C…",
-    desc: "Crea una instancia nueva de identity-registry con el mismo código que ya está en testnet. No hay que compilar nada.",
-    run: async () => {
-      const wasm = await server.getContractWasmByContractId(REFERENCE);
-      const op = S.Operation.createCustomContract({ address: new S.Address(A()), wasmHash: S.hash(wasm), salt: S.Keypair.random().rawPublicKey() });
-      const res = await exec(adminSigner(), op);
-      if (!res.ok) return [false, "No se pudo desplegar: " + res.error];
-      st.contract = S.Address.fromScVal(res.ret).toString(); st.done = { keys: "pass" }; save(); renderActors();
-      log("Despliegue", res);
-      return [true, `Contrato <a href="${EXPERT}/contract/${st.contract}" target="_blank" rel="noopener"><span class="mono">${short(st.contract)}</span></a> desplegado.`];
-    } },
-  { id: "init", title: "Inicializar y nombrar al verificador", roles: ["admin"], expect: "is_verifier = true",
-    desc: "El admin llama init y luego add_verifier con la cuenta de Fecolsure.",
-    run: async () => {
-      const a = await call(adminSigner(), "init", [addr(A())]); log("init", a);
-      if (!a.ok) return [false, "init falló: " + (a.code ? ERR[a.code] : a.error)];
-      const b = await call(adminSigner(), "add_verifier", [addr(V())]); log("add_verifier", b);
-      if (!b.ok) return [false, "add_verifier falló: " + (b.code ? ERR[b.code] : b.error)];
-      const ok = await read("is_verifier", [addr(V())]);
-      return [ok === true, ok ? "Fecolsure quedó como verificador: <b>is_verifier = true</b>." : "is_verifier devolvió false."];
-    } },
-  { id: "org", title: "Elegir la cuenta de la organización", roles: ["org"], expect: "Cuenta lista",
-    desc: "Puedes usar tu wallet Rabet (te pedirá firmar en cada paso de la organización) o una cuenta de prueba creada aquí, ideal para presentar.",
-    extra: () => {
-      const d = document.createElement("div"); d.className = "who-pick";
-      d.innerHTML = '<button class="btn ghost sm" data-pick="local">Cuenta de prueba</button><button class="btn ghost sm" data-pick="rabet"><img src="../kyc-web/assets/rabet.png" alt="">Mi Rabet</button>';
-      d.querySelectorAll("[data-pick]").forEach((b) => (b.onclick = () => { pick = b.dataset.pick; d.querySelectorAll("[data-pick]").forEach((x) => x.classList.toggle("ghost", x !== b)); }));
-      return d;
-    },
-    run: async () => {
-      if ((pick || "local") === "rabet") {
-        if (!window.rabet) return [false, 'Rabet no está instalado en este navegador. Usa "Cuenta de prueba" o instala Rabet.'];
-        const r = await window.rabet.connect();
-        if (!r || !r.publicKey) return [false, "Rabet no devolvió una cuenta: " + errText(r)];
-        st.org = { mode: "rabet", pub: r.publicKey };
-      } else {
-        const secret = S.Keypair.random().secret();
-        st.org = { mode: "local", secret, pub: pub(secret) };
-      }
-      save(); await fund(U()); renderActors();
-      return [true, `Organización <span class="mono">${short(U())}</span> (${st.org.mode === "rabet" ? "Rabet" : "cuenta de prueba"}).`];
-    } },
-];
-let pick = null;
+const submitKyb = (li) => sep12(formData(li)).then((h) => call(orgSigner(), "submit_kyb", [addr(U()), bytes(h)]));
+const okText = (res, status) => `Confirmado en Stellar · estado <b>${STATUS_ES[status]}</b> · <a href="${EXPERT}/tx/${res.hash}" target="_blank" rel="noopener">ver transacción</a>`;
+const failText = (res) => "Falló: " + (res.code ? ERR[res.code] + " (#" + res.code + ")" : res.error);
+async function expectStatus(res, status) {
+  if (!res.ok) return [false, failText(res)];
+  const r = await record();
+  return r && r.status === status ? [true, okText(res, status)] : [false, "Se envió, pero el estado es " + (r ? r.status : "sin registro")];
+}
+// A rule the contract must enforce: the call has to fail with `code`. Nothing is sent.
+async function rule(label, signer, method, args, code) {
+  const r = await call(signer, method, args);
+  const ok = !r.ok && r.code === code;
+  log("Regla: " + label, r.ok ? r : { ok: false, code: r.code, error: r.error }, ok);
+  return { label, ok };
+}
 
 const DATA1 = ["Asociación de ejemplo", "900000000-0", "REG-0001", "Ocaña, Norte de Santander"];
 const DATA2 = ["Asociación de ejemplo", "900000001-8", "REG-0001", "Ocaña, Norte de Santander"];
-const submitKyb = (li) => sep12(formData(li)).then((h) => call(orgSigner(), "submit_kyb", [addr(U()), bytes(h)]));
 
 const FLOW = [
-  { id: "f1", title: "Estado inicial", roles: ["public"], expect: "Sin registro",
-    desc: "Cualquiera consulta la cuenta de la organización antes de que se registre.",
-    run: async () => { const r = await record(); return [!r, r ? "Ya tiene registro: " + r.status : "La cuenta <b>no tiene registro</b>."]; } },
-  { id: "f2", title: "No se puede verificar a quien no se ha registrado", roles: ["verifier"], expect: "#3 NotFound",
-    desc: "Fecolsure intenta aprobar una cuenta que nunca envió datos.",
-    run: async () => { const r = await call(verifierSigner(), "verify", [addr(V()), addr(U())]); log("verify sin registro", r); return expectErr(3)(r); } },
-  { id: "f3", title: "Registrarse como organización", roles: ["org"], expect: "PENDIENTE",
-    desc: "La organización llena sus datos: cambia una letra y mira cómo cambia toda la huella. Solo la huella va a Stellar.",
+  { id: "s1", title: "La organización se registra", roles: ["org"], expect: "PENDIENTE",
+    desc: "Llena sus datos y firma. A Stellar solo llega la huella SHA-256: cambia una letra y mira cómo cambia toda.",
     extra: orgForm("a", DATA1),
-    run: async (li) => { const r = await submitKyb(li); log("submit_kyb", r); return expectOk("Pending")(r); } },
-  { id: "f4", title: "Registrarse dos veces", roles: ["org"], expect: "#4 AlreadySubmitted",
-    desc: "La organización envía el formulario otra vez mientras sigue pendiente.",
-    run: async () => { const h = await sep12(Object.fromEntries(["organization.name"].map((k) => [k, "otra vez"]))); const r = await call(orgSigner(), "submit_kyb", [addr(U()), bytes(h)]); log("submit_kyb repetido", r); return expectErr(4)(r); } },
-  { id: "f5", title: "Alguien que no es verificador intenta aprobar", roles: ["admin"], expect: "#2 NotVerifier",
-    desc: "El admin no está en la lista de verificadores, así que no puede aprobar.",
-    run: async () => { const r = await call(adminSigner(), "verify", [addr(A()), addr(U())]); log("verify por el admin", r); return expectErr(2)(r); } },
-  { id: "f6", title: "El verificador rechaza", roles: ["verifier"], expect: "RECHAZADA",
-    desc: "Fecolsure revisa los documentos por fuera y rechaza la solicitud.",
-    run: async () => { const r = await call(verifierSigner(), "reject", [addr(V()), addr(U())]); log("reject", r); return expectOk("Rejected")(r); } },
-  { id: "f7", title: "Rechazar otra vez", roles: ["verifier"], expect: "#5 InvalidStatus",
-    desc: "Solo se puede rechazar algo que está pendiente.",
-    run: async () => { const r = await call(verifierSigner(), "reject", [addr(V()), addr(U())]); log("reject repetido", r); return expectErr(5)(r); } },
-  { id: "f8", title: "Después del rechazo no se cambia de tipo", roles: ["org"], expect: "#5 InvalidStatus",
-    desc: "La cuenta intenta registrarse ahora como donante (KYC). Sigue siendo una organización.",
-    run: async () => { const h = await sep12({ first_name: "Ana", last_name: "Gómez" }); const r = await call(orgSigner(), "submit_kyc", [addr(U()), bytes(h)]); log("submit_kyc tras rechazo", r); return expectErr(5)(r); } },
-  { id: "f9", title: "Corregir y reenviar", roles: ["org"], expect: "PENDIENTE",
-    desc: "La organización corrige su NIT y vuelve a enviar. La huella nueva reemplaza la anterior.",
-    extra: orgForm("b", DATA2),
-    run: async (li) => { const r = await submitKyb(li); log("submit_kyb corregido", r); return expectOk("Pending")(r); } },
-  { id: "f10", title: "El verificador aprueba", roles: ["verifier", "public"], expect: "VERIFICADA",
-    desc: "Fecolsure aprueba. Luego cualquiera consulta: verificada como organización, no como donante.",
-    run: async () => {
-      const r = await call(verifierSigner(), "verify", [addr(V()), addr(U())]); log("verify", r);
-      const [ok, text] = await expectOk("Verified")(r);
-      if (!ok) return [ok, text];
-      const org = await read("is_verified", [addr(U()), kind("Org")]), donor = await read("is_verified", [addr(U()), kind("Donor")]);
-      return [org === true && donor === false, text + ` · is_verified(Org) = <b>${org}</b> · is_verified(Donor) = <b>${donor}</b>`];
+    run: async (li) => {
+      const res = await submitKyb(li); log("submit_kyb", res);
+      const out = await expectStatus(res, "Pending");
+      if (!out[0]) return out;
+      const checks = [await rule("No se registra dos veces", orgSigner(), "submit_kyb", [addr(U()), bytes(await sep12({ again: "1" }))], 4)];
+      return [...out, checks];
     } },
-  { id: "f11", title: "Verificar otra vez", roles: ["verifier"], expect: "#5 InvalidStatus",
-    desc: "Ya está verificada: no se puede aprobar dos veces.",
-    run: async () => { const r = await call(verifierSigner(), "verify", [addr(V()), addr(U())]); log("verify repetido", r); return expectErr(5)(r); } },
-  { id: "f12", title: "El verificador revoca", roles: ["verifier"], expect: "REVOCADA",
-    desc: "Por ejemplo, la asociación dejó de cumplir los requisitos.",
-    run: async () => { const r = await call(verifierSigner(), "revoke", [addr(V()), addr(U())]); log("revoke", r); return expectOk("Revoked")(r); } },
-  { id: "f13", title: "Rechazar algo revocado", roles: ["verifier"], expect: "#5 InvalidStatus",
-    desc: "Una identidad revocada no se puede rechazar.",
-    run: async () => { const r = await call(verifierSigner(), "reject", [addr(V()), addr(U())]); log("reject tras revocar", r); return expectErr(5)(r); } },
-  { id: "f14", title: "Quedar verificada de nuevo", roles: ["org", "verifier"], expect: "VERIFICADA",
-    desc: "La organización vuelve a enviar sus datos y Fecolsure la aprueba otra vez.",
+  { id: "s2", title: "Fecolsure rechaza la solicitud", roles: ["verifier"], expect: "RECHAZADA",
+    desc: "El verificador revisa los documentos por fuera de la cadena y encuentra un error en el NIT.",
     run: async () => {
-      const h = await sep12({ "organization.name": DATA2[0], "organization.VAT_number": DATA2[1], "organization.registration_number": "REG-0002", "organization.registered_address": DATA2[3] });
-      const a = await call(orgSigner(), "submit_kyb", [addr(U()), bytes(h)]); log("submit_kyb de nuevo", a);
-      if (!a.ok) return expectOk("Pending")(a);
-      const b = await call(verifierSigner(), "verify", [addr(V()), addr(U())]); log("verify de nuevo", b);
-      return expectOk("Verified")(b);
+      const checks = [await rule("Solo un verificador decide", adminSigner(), "verify", [addr(A()), addr(U())], 2)];
+      const res = await call(verifierSigner(), "reject", [addr(V()), addr(U())]); log("reject", res);
+      const out = await expectStatus(res, "Rejected");
+      if (!out[0]) return out;
+      checks.push(await rule("No se rechaza dos veces", verifierSigner(), "reject", [addr(V()), addr(U())], 5));
+      checks.push(await rule("No cambia de tipo tras el rechazo", orgSigner(), "submit_kyc", [addr(U()), bytes(await sep12({ first_name: "Ana" }))], 5));
+      return [...out, checks];
+    } },
+  { id: "s3", title: "La organización corrige y reenvía", roles: ["org"], expect: "PENDIENTE",
+    desc: "Corrige el NIT y vuelve a firmar. La huella nueva reemplaza la anterior.",
+    extra: orgForm("b", DATA2),
+    run: async (li) => { const res = await submitKyb(li); log("submit_kyb corregido", res); return expectStatus(res, "Pending"); } },
+  { id: "s4", title: "Fecolsure aprueba", roles: ["verifier", "public"], expect: "VERIFICADA",
+    desc: "El verificador aprueba. Desde ahí cualquiera puede consultar el sello, sin ver ningún dato personal.",
+    run: async () => {
+      const res = await call(verifierSigner(), "verify", [addr(V()), addr(U())]); log("verify", res);
+      const out = await expectStatus(res, "Verified");
+      if (!out[0]) return out;
+      const org = await read("is_verified", [addr(U()), kind("Org")]), donor = await read("is_verified", [addr(U()), kind("Donor")]);
+      const checks = [
+        { label: "Verificada como organización", ok: org === true },
+        { label: "No cuenta como donante", ok: donor === false },
+        await rule("No se aprueba dos veces", verifierSigner(), "verify", [addr(V()), addr(U())], 5),
+      ];
+      return [out[0], out[1], checks];
+    } },
+  { id: "s5", title: "Fecolsure revoca el sello", roles: ["verifier"], expect: "REVOCADA",
+    desc: "Si la organización deja de cumplir, el verificador le quita el sello y queda registrado quién y cuándo.",
+    run: async () => {
+      const res = await call(verifierSigner(), "revoke", [addr(V()), addr(U())]); log("revoke", res);
+      const out = await expectStatus(res, "Revoked");
+      if (!out[0]) return out;
+      return [...out, [await rule("Lo revocado no se rechaza", verifierSigner(), "reject", [addr(V()), addr(U())], 5)]];
     } },
 ];
-const ALL = [...SETUP, ...FLOW];
+
+// ---------- background preparation ----------
+let envReady = false;
+function prep(text, state) {
+  const el = $("prep"); el.className = "prep " + (state || ""); $("prepText").innerHTML = text;
+  $("prepRetry").hidden = state !== "error";
+}
+async function setup() {
+  envReady = false; paint();
+  try {
+    if (!st.admin || !st.verifier) { st.admin = st.admin || S.Keypair.random().secret(); st.verifier = st.verifier || S.Keypair.random().secret(); save(); }
+    prep("Creando las cuentas de prueba…");
+    await Promise.all([fund(A()), fund(V())]); renderActors();
+    if (!st.contract) {
+      prep("Desplegando el contrato identity-registry…");
+      const wasm = await server.getContractWasmByContractId(REFERENCE);
+      const op = S.Operation.createCustomContract({ address: new S.Address(A()), wasmHash: S.hash(wasm), salt: S.Keypair.random().rawPublicKey() });
+      const res = await exec(adminSigner(), op);
+      if (!res.ok) throw new Error("No se pudo desplegar: " + res.error);
+      st.contract = S.Address.fromScVal(res.ret).toString(); st.done = {}; st.ready = false; save(); log("Despliegue", res); renderActors();
+    }
+    if (!st.ready) {
+      prep("Nombrando a Fecolsure como verificador…");
+      const a = await call(adminSigner(), "init", [addr(A())]); log("init", a);
+      if (!a.ok && a.code !== 7) throw new Error("init: " + failText(a));
+      const b = await call(adminSigner(), "add_verifier", [addr(V())]); log("add_verifier", b);
+      if (!b.ok) throw new Error("add_verifier: " + failText(b));
+      st.ready = true; save();
+    }
+    if (!st.org) {
+      prep("Preparando la cuenta de la organización…");
+      const secret = S.Keypair.random().secret(); st.org = { mode: "local", secret, pub: pub(secret) }; save();
+    }
+    await fund(U()); renderActors();
+    if (!st.checked) {
+      // Rules from the guide that need no visible step: an unregistered account cannot be verified.
+      const r = await read("get_record", [addr(U())]);
+      const c = await rule("Sin registro no se verifica", verifierSigner(), "verify", [addr(V()), addr(U())], 3);
+      st.checked = !r && c.ok; save();
+    }
+    envReady = true;
+    prep(`Entorno listo · contrato <a href="${EXPERT}/contract/${st.contract}" target="_blank" rel="noopener">${short(st.contract)}</a>`, "ready");
+  } catch (e) {
+    prep("No se pudo preparar el entorno: " + errText(e), "error");
+  }
+  paint(); refreshStatus();
+}
+$("prepRetry").onclick = setup;
+$("useRabet").onclick = async () => {
+  if (!window.rabet) { alert("Rabet no está instalado en este navegador."); return; }
+  try {
+    const r = await window.rabet.connect();
+    if (!r || !r.publicKey) throw r;
+    st.org = { mode: "rabet", pub: r.publicKey }; st.done = {}; st.checked = false; save();
+    document.querySelectorAll(".dstep .dres").forEach((d) => { d.className = "dres"; d.textContent = ""; });
+    await setup();
+  } catch (e) { alert("Rabet no se conectó: " + errText(e)); }
+};
 
 // ---------- rendering and running ----------
-function render(list, ol, offset) {
+function render(list, ol) {
   const tpl = $("stepTpl");
   list.forEach((step, i) => {
     const li = tpl.content.firstElementChild.cloneNode(true);
     li.dataset.id = step.id;
-    li.style.animationDelay = (0.05 + i * 0.04) + "s";
-    li.querySelector(".dnum").textContent = String(i + 1 + (offset || 0)).padStart(2, "0");
+    li.style.animationDelay = (0.1 + i * 0.06) + "s";
+    li.querySelector(".dnum").textContent = String(i + 1).padStart(2, "0");
     li.querySelector("h3").textContent = step.title;
     li.querySelector(".ddesc").textContent = step.desc;
     li.querySelector(".exp").textContent = step.expect;
@@ -319,56 +322,57 @@ function render(list, ol, offset) {
   });
 }
 const liOf = (id) => document.querySelector(`.dstep[data-id="${id}"]`);
-function ready(step) {
-  const i = ALL.indexOf(step);
-  return ALL.slice(0, i).every((s) => st.done[s.id] === "pass");
-}
+const ready = (step) => envReady && FLOW.slice(0, FLOW.indexOf(step)).every((s) => st.done[s.id] === "pass");
+let busy = false;
 function paint() {
-  for (const step of ALL) {
+  for (const step of FLOW) {
     const li = liOf(step.id), state = st.done[step.id];
     li.classList.toggle("pass", state === "pass");
     li.classList.toggle("locked", !ready(step) && state !== "pass");
-    li.querySelector(".run span").textContent = state === "pass" ? "Repetir" : "Ejecutar";
-    li.querySelector(".run").disabled = !ready(step) || busy;
+    li.querySelector(".run span").textContent = state === "pass" ? "Hecho" : "Ejecutar";
+    li.querySelector(".run").disabled = !ready(step) || busy || state === "pass";
   }
-  $("runAll").disabled = busy;
+  $("runAll").disabled = busy || !envReady;
 }
-let busy = false;
 async function runStep(step) {
-  if (busy || !ready(step)) return false;
+  if (busy || !ready(step) || st.done[step.id] === "pass") return st.done[step.id] === "pass";
   const li = liOf(step.id), btn = li.querySelector(".run"), res = li.querySelector(".dres");
   busy = true; paint();
   li.classList.remove("pass", "fail"); li.classList.add("running"); btn.classList.add("busy"); res.className = "dres"; res.textContent = "";
-  let ok = false, html = "";
-  try { [ok, html] = await step.run(li); } catch (e) { ok = false; html = "Error: " + errText(e); }
+  let ok = false, html = "", checks = [];
+  try { [ok, html, checks = []] = await step.run(li); } catch (e) { ok = false; html = "Error: " + errText(e); }
   li.classList.remove("running"); btn.classList.remove("busy");
+  if (checks.some((c) => !c.ok)) ok = false;
   if (!ok) { void li.offsetWidth; li.classList.add("fail"); }
   res.className = "dres " + (ok ? "ok" : "bad"); res.innerHTML = html;
+  if (checks.length) {
+    const box = document.createElement("div"); box.className = "checks";
+    checks.forEach((c, i) => { const s = document.createElement("span"); s.className = "chk" + (c.ok ? "" : " no"); s.textContent = c.label; s.style.animationDelay = i * 0.08 + "s"; box.appendChild(s); });
+    res.appendChild(box);
+  }
   st.done[step.id] = ok ? "pass" : "fail";
-  if (!ok) ALL.slice(ALL.indexOf(step) + 1).forEach((s) => delete st.done[s.id]);
   save(); busy = false; paint();
   await refreshStatus();
   return ok;
 }
 $("runAll").onclick = async () => {
-  for (const step of ALL) {
+  for (const step of FLOW) {
     if (st.done[step.id] === "pass") continue;
     liOf(step.id).scrollIntoView({ behavior: "smooth", block: "center" });
     if (!(await runStep(step))) break;
-    await sleep(350);
+    await sleep(400);
   }
 };
 $("reset").onclick = () => {
-  if (!confirm("¿Reiniciar la demo? Se crean llaves y un contrato nuevos.")) return;
+  if (!confirm("¿Reiniciar? Se crean cuentas y un contrato nuevos.")) return;
   try { localStorage.removeItem(KEY); } catch {}
   location.reload();
 };
 
 // ---------- boot ----------
-render(SETUP, $("setup"), 0);
-render(FLOW, $("flow"), 0);
-// Keep only consistent progress: a step counts if every earlier one passed.
-let ok = true;
-for (const s of ALL) { if (!ok) delete st.done[s.id]; else if (st.done[s.id] !== "pass") ok = false; }
-save(); paint(); renderActors(); renderLog(); refreshStatus();
+render(FLOW, $("flow"));
+let consistent = true;
+for (const s of FLOW) { if (!consistent) delete st.done[s.id]; else if (st.done[s.id] !== "pass") { delete st.done[s.id]; consistent = false; } }
+save(); paint(); renderActors(); renderLog();
+setup();
 setTimeout(() => document.body.classList.add("settled"), 1500);
