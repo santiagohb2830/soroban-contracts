@@ -51,11 +51,19 @@
       <p class="eyebrow r">Identidad digital · Donaciones</p>
       <h1 id="h1" class="r">Donaciones con <em>identidad verificable</em></h1>
       <p class="sub r">Verifica donantes y organizaciones en Stellar, sin publicar sus datos personales en la blockchain.</p>
-      <div class="card r">
+      <div class="card r connect">
         <h2>Conecta tu wallet</h2>
-        <p>Utiliza Rabet para firmar solicitudes con tu propia dirección Stellar.</p>
-        <button class="btn" id="connect"><img src="assets/rabet.png" alt="" aria-hidden="true"><span>Conectar Rabet</span><i class="spin"></i><b class="arr">→</b></button>
-        <p class="note">Red de prueba · Sin dinero real</p>
+        <p>Cada solicitud se firma con tu propia dirección Stellar. Nadie más puede registrarse en tu nombre.</p>
+        <div class="wallet" id="wallet">
+          <span class="wlogo"><img src="assets/rabet.png" alt="Rabet"></span>
+          <span class="wtext"><b>Rabet</b><span class="wstate" id="walletState"><i></i><span>Buscando la extensión…</span></span></span>
+          <button class="btn" id="connect"><span>Conectar</span><i class="spin"></i></button>
+        </div>
+        <ul class="facts">
+          <li>Red de prueba de Stellar</li>
+          <li>Sin dinero real</li>
+          <li>Tus datos no salen del navegador</li>
+        </ul>
         <div class="help" id="noRabet">
           <b>Primero instala Rabet</b>
           <ol>
@@ -81,7 +89,7 @@
         <div class="info r"><span class="num">02</span><b>Trazabilidad</b><p>Cambios de estado auditables en Stellar.</p></div>
         <div class="info r"><span class="num">03</span><b>Verificación</b><p>Aprobación por un verificador autorizado.</p></div>
       </div>
-      <button class="link-card r" data-goto-lookup><span><b>Consulta pública</b><span>Comprueba el estado de cualquier dirección Stellar, sin conectar una wallet.</span></span><i>→</i></button>
+      <button class="link-card r" data-goto-lookup><span><b>Consulta pública</b><span>Comprueba el estado de cualquier dirección Stellar, sin conectar una wallet.</span></span><em class="go">Consultar</em></button>
     </section>
 
     <!-- 02 Tipo de identidad -->
@@ -104,7 +112,7 @@
         <div class="row"><h2 id="formTitle">Organización (KYB)</h2><button class="switch" id="switchKind">Donante (KYC)</button></div>
         <div class="fields" id="fields"></div>
         <div class="hashbox" id="hashbox"><div class="hb-head"><b>Huella SHA-256</b><span class="lock">Tus datos no salen de aquí</span></div><span class="mono" id="hash">—</span></div>
-        <button class="btn" id="toSign"><span>Listo, ya está mi huella</span><b class="arr">→</b></button>
+        <button class="btn" id="toSign"><span>Listo, ya está mi huella</span></button>
         <div class="msg" id="msg3" role="status"></div>
       </div>
       <p class="fine r">El siguiente paso solicita la firma de la transacción en Rabet.</p>
@@ -127,7 +135,7 @@
           <li data-s="send"><i></i>Envío a Stellar</li>
           <li data-s="confirm"><i></i>Confirmación</li>
         </ol>
-        <button class="btn" id="submit"><span>Firmar con Rabet y enviar</span><i class="spin"></i><b class="arr">→</b></button>
+        <button class="btn" id="submit"><span>Firmar con Rabet y enviar</span><i class="spin"></i></button>
         <div class="msg" id="msg4" role="status"></div>
       </div>
     </section>
@@ -146,7 +154,7 @@
             <p class="meta" id="myVerifier">Verificador: —</p>
             <div class="btns">
               <button class="btn" id="check"><span>¿Ya estoy verificado?</span><i class="spin"></i></button>
-              <a class="pill-link" id="evidence" target="_blank" rel="noopener">Ver evidencia en Stellar Expert ↗</a>
+              <a class="pill-link" id="evidence" target="_blank" rel="noopener">Ver evidencia en Stellar Expert</a>
             </div>
           </div>
           <div class="seal" id="seal" aria-hidden="true">

@@ -157,7 +157,21 @@ function showWho() {
   $("who").textContent = short(st.account);
   $("who").classList.toggle("on", !!st.account);
 }
-window.addEventListener("load", () => setTimeout(() => { if (!window.rabet) $("noRabet").classList.add("on"); }, 1000));
+// The extension injects window.rabet a moment after load.
+function walletState() {
+  const el = $("walletState"), label = el.querySelector("span");
+  if (st.account) {
+    el.className = "wstate ok"; label.textContent = "Conectada · " + short(st.account);
+    $("wallet").classList.add("ready"); $("connect").querySelector("span").textContent = "Cambiar";
+  } else if (window.rabet) {
+    el.className = "wstate ok"; label.textContent = "Extensión detectada";
+    $("wallet").classList.add("ready"); $("connect").querySelector("span").textContent = "Conectar";
+  } else {
+    el.className = "wstate no"; label.innerHTML = 'No instalada · <a href="https://rabet.io" target="_blank" rel="noopener">instalar</a>';
+    $("wallet").classList.remove("ready"); $("connect").querySelector("span").textContent = "Instalar Rabet";
+  }
+}
+window.addEventListener("load", () => setTimeout(walletState, 900));
 $("connect").onclick = async () => {
   clearMsg("msg1");
   if (!window.rabet) { $("noRabet").classList.add("on"); window.open("https://rabet.io", "_blank", "noopener"); return; }
@@ -173,7 +187,7 @@ $("connect").onclick = async () => {
     }
     $("rabetHelp").classList.remove("on");
     if (st.account !== res.publicKey) st.tx = null;
-    st.account = res.publicKey; save(); showWho();
+    st.account = res.publicKey; save(); showWho(); walletState();
     msg("msg1", "Conectado. Preparando tu cuenta de prueba…");
     await ensureFunded(st.account);
     checkVerifier();
