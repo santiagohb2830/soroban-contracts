@@ -27,3 +27,11 @@ pub struct IdentityRejected {
     pub kind: Kind,
     pub verifier: Address,
 }
+
+#[contractevent]
+pub struct IdentityRevoked {
+    #[topic]
+    pub addr: Address,
+    pub kind: Kind,
+    pub verifier: Address,
+}

@@ -18,7 +18,7 @@
 use soroban_sdk::{contractimpl, Address, Env};
 
 use crate::contract::{IdentityRegistry, IdentityRegistryArgs, IdentityRegistryClient};
-use crate::events::{IdentityRejected, IdentityVerified};
+use crate::events::{IdentityRejected, IdentityRevoked, IdentityVerified};
 use crate::storage;
 use crate::types::{Error, Record, Status};
 
@@ -51,7 +51,13 @@ impl IdentityRegistry {
     /// Withdraws a verification, for example when an association stops
     /// meeting the requirements.
     pub fn revoke(env: Env, verifier: Address, addr: Address) -> Result<(), Error> {
-        decide(&env, &verifier, &addr, Status::Verified, Status::Revoked)?;
+        let record = decide(&env, &verifier, &addr, Status::Verified, Status::Revoked)?;
+        IdentityRevoked {
+            addr,
+            kind: record.kind,
+            verifier,
+        }
+        .publish(&env);
         Ok(())
     }
 }
