@@ -2,8 +2,8 @@
 extern crate std;
 
 use crate::{Error, IdentityRegistry, IdentityRegistryClient, Kind, Status};
-use soroban_sdk::testutils::{Address as _, Ledger as _};
-use soroban_sdk::{Address, BytesN, Env};
+use soroban_sdk::testutils::{Address as _, Ledger as _, MockAuth, MockAuthInvoke};
+use soroban_sdk::{Address, BytesN, Env, IntoVal};
 
 struct Ctx {
     env: Env,
@@ -33,19 +33,32 @@ fn hash(env: &Env, n: u8) -> BytesN<32> {
 
 #[test]
 fn a_donor_submits_kyc_and_is_pending() {
-    let ctx = setup();
-    let donor = Address::generate(&ctx.env);
-    ctx.env.ledger().set_sequence_number(7);
+    let env = Env::default();
+    let contract_id = env.register(IdentityRegistry, ());
+    let client = IdentityRegistryClient::new(&env, &contract_id);
+    let donor = Address::generate(&env);
+    let data_hash = hash(&env, 1);
+    env.ledger().set_sequence_number(7);
 
-    ctx.client.submit_kyc(&donor, &hash(&ctx.env, 1));
+    client
+        .mock_auths(&[MockAuth {
+            address: &donor,
+            invoke: &MockAuthInvoke {
+                contract: &contract_id,
+                fn_name: "submit_kyc",
+                args: (&donor, &data_hash).into_val(&env),
+                sub_invokes: &[],
+            },
+        }])
+        .submit_kyc(&donor, &data_hash);
 
-    let record = ctx.client.get_record(&donor).unwrap();
+    let record = client.get_record(&donor).unwrap();
     assert_eq!(record.kind, Kind::Donor);
     assert_eq!(record.status, Status::Pending);
-    assert_eq!(record.data_hash, hash(&ctx.env, 1));
+    assert_eq!(record.data_hash, data_hash);
     assert_eq!(record.verifier, None);
     assert_eq!(record.updated_ledger, 7);
-    assert!(!ctx.client.is_verified(&donor, &Kind::Donor));
+    assert!(!client.is_verified(&donor, &Kind::Donor));
 }
 
 #[test]
