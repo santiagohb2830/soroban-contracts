@@ -14,8 +14,10 @@
 #![no_std]
 
 mod contract;
+mod queries;
 mod storage;
 mod types;
+mod verification;
 
 #[cfg(test)]
 mod test;
