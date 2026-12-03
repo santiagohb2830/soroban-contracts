@@ -16,6 +16,11 @@ section.
 Readers must ignore events from contracts whose meta does not declare
 `event_schema = proof-of-spend/1`.
 
+## `identity-registry`
+
+The [KYC and KYB audit events](kyc-kyb.md#audit-events) cover identity submissions, verifier
+decisions and changes to the verifier list.
+
 ## Legacy contracts
 
 Superseded by [ADR 0003](adr/0003-members-sign-proof-of-spend.md). Listed for readers of

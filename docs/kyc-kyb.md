@@ -47,6 +47,25 @@ status: Verified ──► any contract or app calls is_verified(addr, kind)
 A verifier that later finds a problem calls `revoke`. A rejected or revoked address may submit
 again with corrected data.
 
+## Audit events
+
+Soroban publishes these contract events after the registry writes the corresponding change.
+The first topic is the event name. The second topic lets indexers filter by Stellar address.
+The data is a map of the named fields below, or an empty map for verifier membership events.
+
+| Event | Topics | Data fields | When emitted |
+|---|---|---|---|
+| `identity_submitted` | `("identity_submitted", addr)` | `kind`, `data_hash` | A KYC or KYB submission or resubmission is accepted and the record becomes `Pending`. |
+| `identity_verified` | `("identity_verified", addr)` | `kind`, `verifier` | An authorised verifier moves the record from `Pending` to `Verified`. |
+| `identity_rejected` | `("identity_rejected", addr)` | `kind`, `verifier` | An authorised verifier moves the record from `Pending` to `Rejected`. |
+| `identity_revoked` | `("identity_revoked", addr)` | `kind`, `verifier` | An authorised verifier moves the record from `Verified` to `Revoked`. |
+| `verifier_added` | `("verifier_added", verifier)` | Empty | The admin adds an address to the verifier list. |
+| `verifier_removed` | `("verifier_removed", verifier)` | Empty | The admin removes an address from the verifier list. |
+
+`addr` is the subject's Stellar address, `kind` is `Donor` or `Org`, and `verifier` is a
+Stellar address. `data_hash` is the 32-byte SHA-256 hash of the off-ledger SEP-12 data. Failed
+calls and verifier operations that leave membership unchanged produce no audit event.
+
 ## Privacy: only hashes on the ledger
 
 The registry follows the same rule as the rest of Truway: the public record keeps values, codes
