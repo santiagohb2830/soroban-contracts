@@ -41,3 +41,9 @@ pub struct VerifierAdded {
     #[topic]
     pub verifier: Address,
 }
+
+#[contractevent]
+pub struct VerifierRemoved {
+    #[topic]
+    pub verifier: Address,
+}

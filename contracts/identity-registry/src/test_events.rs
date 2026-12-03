@@ -2,11 +2,8 @@ use soroban_sdk::testutils::{Address as _, Events as _};
 use soroban_sdk::{Address, BytesN, Env, Event};
 
 use crate::events::{
-    IdentityRejected,
-    IdentityRevoked,
-    IdentitySubmitted,
-    IdentityVerified,
-    VerifierAdded,
+    IdentityRejected, IdentityRevoked, IdentitySubmitted, IdentityVerified, VerifierAdded,
+    VerifierRemoved,
 };
 use crate::{Error, IdentityRegistry, IdentityRegistryClient, Kind};
 
@@ -201,6 +198,33 @@ fn adding_a_verifier_emits_an_event_only_when_membership_changes() {
     );
 
     ctx.client.add_verifier(&ctx.verifier);
+    assert!(ctx
+        .env
+        .events()
+        .all()
+        .filter_by_contract(&ctx.client.address)
+        .events()
+        .is_empty());
+}
+
+#[test]
+fn removing_a_verifier_emits_an_event_only_when_membership_changes() {
+    let ctx = setup();
+    ctx.client.add_verifier(&ctx.verifier);
+
+    ctx.client.remove_verifier(&ctx.verifier);
+    assert_eq!(
+        ctx.env
+            .events()
+            .all()
+            .filter_by_contract(&ctx.client.address),
+        [VerifierRemoved {
+            verifier: ctx.verifier.clone(),
+        }
+        .to_xdr(&ctx.env, &ctx.client.address)]
+    );
+
+    ctx.client.remove_verifier(&ctx.verifier);
     assert!(ctx
         .env
         .events()

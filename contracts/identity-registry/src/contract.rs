@@ -1,6 +1,6 @@
 use soroban_sdk::{contract, contractimpl, contractmeta, Address, Env};
 
-use crate::events::VerifierAdded;
+use crate::events::{VerifierAdded, VerifierRemoved};
 use crate::storage;
 use crate::types::Error;
 
@@ -56,7 +56,11 @@ impl IdentityRegistry {
     /// Removes a verifier. Records it already decided keep their status.
     pub fn remove_verifier(env: Env, verifier: Address) -> Result<(), Error> {
         require_admin(&env)?;
+        let was_verifier = storage::is_verifier(&env, &verifier);
         storage::remove_verifier(&env, &verifier);
+        if was_verifier {
+            VerifierRemoved { verifier }.publish(&env);
+        }
         Ok(())
     }
 }
