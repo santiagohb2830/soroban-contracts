@@ -10,6 +10,15 @@ const EXPERT = "https://stellar.expert/explorer/testnet";
 // number; it signs nothing. This is the demo admin of the instance.
 const READER = "GC2CQKPAJXJCFGYTM5X3KLDG3CXHVI7X2EHGDFKTK2IOB3L6LWGWFV46";
 
+// `?motion=on` keeps the animations on a machine with reduced motion enabled
+// (Windows "Animation effects" off), e.g. for a live presentation. It is remembered.
+const qs = new URLSearchParams(location.search).get("motion");
+try { if (qs === "on") localStorage.setItem("truway-motion", "on"); if (qs === "off") localStorage.removeItem("truway-motion"); } catch {}
+let forceMotion = false;
+try { forceMotion = localStorage.getItem("truway-motion") === "on"; } catch {}
+if (forceMotion) document.documentElement.classList.add("force-motion");
+const reducedMotion = () => !forceMotion && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 const S = window.StellarSdk;
 const Rpc = S.rpc || S.SorobanRpc;
 const server = new Rpc.Server(RPC_URL);
@@ -55,7 +64,7 @@ function go(step) {
   const doneCount = [1, 2, 3, 4].filter(isDone).length;
   $("prog").style.transform = `scaleX(${doneCount / 4})`;
   placeIndicator();
-  window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  window.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" });
   if (step === 3) renderFields();
   if (step === 4) renderSummary();
   if (step === 5) renderMine();
@@ -232,7 +241,7 @@ async function updateHash() {
   el.classList.toggle("live", filled);
   cancelAnimationFrame(scramble);
   if (!filled) { el.textContent = "Escribe los datos para generar la huella"; return; }
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { el.textContent = h; return; }
+  if (reducedMotion()) { el.textContent = h; return; }
   const box = $("hashbox"); box.classList.remove("pulse"); void box.offsetWidth; box.classList.add("pulse");
   const hex = "0123456789abcdef", t0 = performance.now();
   const tick = (now) => {

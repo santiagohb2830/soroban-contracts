@@ -294,6 +294,7 @@ footer a { color: var(--gris); }
   footer { flex-direction: column; align-items: flex-start; }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
-  .seal .tickp { stroke-dashoffset: 0; }
+  html:not(.force-motion) *, html:not(.force-motion) *::before, html:not(.force-motion) *::after {
+    animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+  html:not(.force-motion) .seal .tickp { stroke-dashoffset: 0; }
 }
