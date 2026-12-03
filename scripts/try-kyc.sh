@@ -73,6 +73,15 @@ account() {
   printf '%s' "$name"
 }
 
+# Accepts a short name created by this menu or a G... address (e.g. a Rabet
+# wallet that registered through examples/rabet-kyc).
+resolve() {
+  case "$1" in
+    G?????????????????????????????????????????????????????*) printf '%s' "$1" ;;
+    *) stellar keys address "kyc-try-$1" ;;
+  esac
+}
+
 VERIFIER=$(stellar keys address kyc-fecolsure)
 
 while true; do
@@ -117,18 +126,18 @@ MENU
       ;;
     3 | 4 | 5)
       fn=$([ "$op" = 3 ] && echo verify || { [ "$op" = 4 ] && echo reject || echo revoke; })
-      name=$(ask "Nombre corto de la cuenta")
-      invoke_loud kyc-fecolsure "$fn" --verifier "$VERIFIER" --addr "$(stellar keys address "kyc-try-$name")"
+      name=$(ask "Nombre corto de la cuenta o direccion G...")
+      invoke_loud kyc-fecolsure "$fn" --verifier "$VERIFIER" --addr "$(resolve "$name")"
       ;;
     6)
-      name=$(ask "Nombre corto de la cuenta")
-      addr=$(stellar keys address "kyc-try-$name")
+      name=$(ask "Nombre corto de la cuenta o direccion G...")
+      addr=$(resolve "$name")
       echo "  Como donante (Donor):      $(invoke kyc-fecolsure is_verified --addr "$addr" --kind Donor)"
       echo "  Como organizacion (Org):   $(invoke kyc-fecolsure is_verified --addr "$addr" --kind Org)"
       ;;
     7)
-      name=$(ask "Nombre corto de la cuenta")
-      echo "  $(invoke kyc-fecolsure get_record --addr "$(stellar keys address "kyc-try-$name")")"
+      name=$(ask "Nombre corto de la cuenta o direccion G...")
+      echo "  $(invoke kyc-fecolsure get_record --addr "$(resolve "$name")")"
       ;;
     8)
       name=$(ask "Nombre corto de la cuenta a aprobar")
