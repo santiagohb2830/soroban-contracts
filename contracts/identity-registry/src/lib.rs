@@ -17,4 +17,4 @@ mod contract;
 mod types;
 
 pub use contract::{IdentityRegistry, IdentityRegistryClient};
-pub use types::{Kind, Status};
+pub use types::{Kind, Record, Status};
