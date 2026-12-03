@@ -1,7 +1,7 @@
 //! Tests for the submissions (#4, #5).
 extern crate std;
 
-use crate::{Error, IdentityRegistry, IdentityRegistryClient, Kind, Status};
+use crate::{Error, IdentityRegistry, IdentityRegistryClient, Kind, Record, Status};
 use soroban_sdk::testutils::{Address as _, Ledger as _, MockAuth, MockAuthInvoke};
 use soroban_sdk::{Address, BytesN, Env, IntoVal};
 
@@ -111,12 +111,57 @@ fn a_rejected_address_can_submit_again() {
     ctx.client.submit_kyb(&org, &hash(&ctx.env, 1));
     ctx.client.reject(&ctx.verifier, &org);
 
+    let rejected = ctx.client.get_record(&org);
+    assert_eq!(
+        ctx.client.try_submit_kyc(&org, &hash(&ctx.env, 3)),
+        Err(Ok(Error::InvalidStatus))
+    );
+    assert_eq!(ctx.client.get_record(&org), rejected);
     ctx.client.submit_kyb(&org, &hash(&ctx.env, 3));
 
     let record = ctx.client.get_record(&org).unwrap();
     assert_eq!(record.status, Status::Pending);
     assert_eq!(record.data_hash, hash(&ctx.env, 3));
     assert_eq!(record.verifier, None);
+}
+
+#[test]
+fn a_rejected_donor_can_resubmit_only_as_donor() {
+    assert_donor_resubmission(Status::Rejected, |ctx, donor| {
+        ctx.client.reject(&ctx.verifier, donor);
+    });
+}
+
+fn assert_donor_resubmission(status: Status, decide: impl FnOnce(&Ctx, &Address)) {
+    let ctx = setup();
+    let donor = Address::generate(&ctx.env);
+    ctx.client.submit_kyc(&donor, &hash(&ctx.env, 1));
+    ctx.env.ledger().set_sequence_number(41);
+    decide(&ctx, &donor);
+    let previous = ctx.client.get_record(&donor).unwrap();
+    assert_eq!(previous.status, status);
+    assert_eq!(previous.verifier, Some(ctx.verifier.clone()));
+    assert_eq!(previous.updated_ledger, 41);
+
+    ctx.env.ledger().set_sequence_number(42);
+    let data_hash = hash(&ctx.env, 2);
+    assert_eq!(
+        ctx.client.try_submit_kyb(&donor, &data_hash),
+        Err(Ok(Error::InvalidStatus))
+    );
+    assert_eq!(ctx.client.get_record(&donor), Some(previous));
+
+    ctx.client.submit_kyc(&donor, &data_hash);
+    assert_eq!(
+        ctx.client.get_record(&donor),
+        Some(Record {
+            kind: Kind::Donor,
+            status: Status::Pending,
+            data_hash,
+            verifier: None,
+            updated_ledger: 42,
+        })
+    );
 }
 
 #[test]

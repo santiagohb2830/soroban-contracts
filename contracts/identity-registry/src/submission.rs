@@ -4,7 +4,7 @@
 //!
 //! Only the owner of the address can submit for it. A pending or verified
 //! address cannot submit again (`AlreadySubmitted`); a rejected or revoked one
-//! can, and goes back to `Pending`.
+//! can submit again under the same identity kind and goes back to `Pending`.
 
 use soroban_sdk::{contractimpl, Address, BytesN, Env};
 
@@ -33,6 +33,9 @@ fn submit(env: &Env, who: &Address, kind: Kind, data_hash: BytesN<32>) -> Result
     if let Some(existing) = storage::record(env, who) {
         if matches!(existing.status, Status::Pending | Status::Verified) {
             return Err(Error::AlreadySubmitted);
+        }
+        if existing.kind != kind {
+            return Err(Error::InvalidStatus);
         }
     }
     let record = Record {
