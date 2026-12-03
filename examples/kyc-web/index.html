@@ -147,3 +147,40 @@
 </style>
 </head>
 <body>
+<div class="wrap">
+  <div class="top">
+    <div class="bar" role="progressbar" aria-label="Progreso" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0"><i id="bar"></i></div>
+    <div class="xp" id="xpBox" aria-label="Puntos de experiencia">⚡ <span id="xp">0</span></div>
+    <button class="icon-btn" id="mute" aria-label="Silenciar sonidos" title="Sonido">🔊</button>
+  </div>
+
+  <header class="hero">
+    <svg class="tru wave" id="tru" viewBox="0 0 120 120" aria-hidden="true">
+      <g class="body">
+        <ellipse cx="60" cy="112" rx="30" ry="5" fill="#000" opacity=".08"/>
+        <g class="arm-l"><path d="M22 72 Q10 66 12 56" stroke="#1531A8" stroke-width="7" fill="none" stroke-linecap="round"/></g>
+        <g class="arm-r"><path d="M98 70 Q112 60 108 48" stroke="#1531A8" stroke-width="7" fill="none" stroke-linecap="round"/></g>
+        <circle cx="60" cy="62" r="42" fill="#1531A8"/>
+        <circle cx="60" cy="58" r="42" fill="#1E42D8"/>
+        <circle cx="60" cy="58" r="33" fill="none" stroke="#4F6FF0" stroke-width="3" stroke-dasharray="4 6"/>
+        <ellipse cx="44" cy="28" rx="10" ry="5" fill="#fff" opacity=".25" transform="rotate(-25 44 28)"/>
+        <g class="eyes">
+          <ellipse cx="46" cy="54" rx="10" ry="12" fill="#fff"/>
+          <ellipse cx="74" cy="54" rx="10" ry="12" fill="#fff"/>
+          <g class="pupils"><circle cx="48" cy="56" r="5" fill="#0F172A"/><circle cx="76" cy="56" r="5" fill="#0F172A"/>
+            <circle cx="50" cy="53" r="1.6" fill="#fff"/><circle cx="78" cy="53" r="1.6" fill="#fff"/></g>
+          <rect class="lid" x="35" y="42" width="22" height="24" rx="10" fill="#1E42D8"/>
+          <rect class="lid" x="63" y="42" width="22" height="24" rx="10" fill="#1E42D8"/>
+        </g>
+        <circle cx="36" cy="70" r="4" fill="#F59E0B" opacity=".5"/><circle cx="84" cy="70" r="4" fill="#F59E0B" opacity=".5"/>
+        <path class="mouth-idle" d="M52 74 Q60 79 68 74" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+        <path class="mouth-happy" d="M49 71 Q60 86 71 71 Z" fill="#fff"/>
+        <path class="mouth-sad" d="M52 79 Q60 72 68 79" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+        <ellipse class="mouth-o" cx="60" cy="76" rx="4" ry="5" fill="#fff"/>
+      </g>
+    </svg>
+    <div class="bubble" id="say" aria-live="polite">¡Hola! Soy Tru 👋</div>
+    <h1>Que cada donación tenga <span>nombre y apellido</span></h1>
+    <p>Verifica tu identidad en Stellar en 5 pasos. Tus datos nunca salen de tu navegador: solo viaja su huella.</p>
+  </header>
+
