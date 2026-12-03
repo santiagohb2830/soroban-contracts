@@ -131,6 +131,53 @@ async function updateHash() {
 
 $("kind").onchange = renderFields;
 renderFields();
+const ERRORS = { 1: "Unauthorized", 2: "NotVerifier", 3: "NotFound", 4: "AlreadySubmitted",
+                 5: "InvalidStatus", 6: "SelfVerification", 7: "AlreadyInitialized", 8: "NotInitialized" };
+
+function explain(e) {
+  const text = String(e && (e.message || e));
+  const m = text.match(/Error\(Contract, #(\d+)\)/);
+  return m ? "contrato: " + (ERRORS[m[1]] || "error " + m[1]) : text;
+}
+
+// Builds, simulates, has Rabet sign, sends and waits for the transaction.
+async function invoke(method, ...args) {
+  const source = await server.getAccount(account);
+  const tx = new S.TransactionBuilder(source, { fee: S.BASE_FEE, networkPassphrase: PASSPHRASE })
+    .addOperation(new S.Contract(CONTRACT_ID).call(method, ...args))
+    .setTimeout(120)
+    .build();
+  const prepared = await server.prepareTransaction(tx);
+  log("Esperando tu firma en Rabet…");
+  const { xdr } = await window.rabet.sign(prepared.toXDR(), "testnet");
+  const signed = S.TransactionBuilder.fromXDR(xdr, PASSPHRASE);
+  const sent = await server.sendTransaction(signed);
+  if (sent.status === "ERROR") throw new Error("La red rechazó la transacción");
+  log("Enviada: " + sent.hash);
+  for (let i = 0; i < 30; i++) {
+    const r = await server.getTransaction(sent.hash);
+    if (r.status === "SUCCESS") return sent.hash;
+    if (r.status === "FAILED") throw new Error("La transacción falló: " + sent.hash);
+    await new Promise((ok) => setTimeout(ok, 1000));
+  }
+  throw new Error("Sin confirmación todavía: " + sent.hash);
+}
+
+$("submit").onclick = async () => {
+  const kind = $("kind").value;
+  const method = kind === "Donor" ? "submit_kyc" : "submit_kyb";
+  $("submit").disabled = true;
+  try {
+    const hash = await sep12Hash();
+    const hashTx = await invoke(method, new S.Address(account).toScVal(), S.xdr.ScVal.scvBytes(hash));
+    log(method + " confirmado. Estado: Pending, a la espera del verificador.", "ok");
+    log("https://stellar.expert/explorer/testnet/tx/" + hashTx);
+  } catch (e) {
+    log(method + " falló: " + explain(e), "bad");
+  } finally {
+    $("submit").disabled = false;
+  }
+};
 </script>
 </body>
 </html>
