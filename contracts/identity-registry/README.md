@@ -16,3 +16,35 @@ that gap on Stellar:
 **Status: hackathon prototype (Legacy Ledger, December 2026), testnet only.**
 
 See [`docs/kyc-kyb.md`](../../docs/kyc-kyb.md) for the full flow and the Fecolsure case.
+
+## Functions
+
+| Function | Signed by | What it does |
+|---|---|---|
+| `init(admin)` | — | Sets the admin. Callable once (`AlreadyInitialized`). |
+| `add_verifier(verifier)` | admin | Appoints a verifier. |
+| `remove_verifier(verifier)` | admin | Removes a verifier; its past decisions stand. |
+| `admin()` | — | The admin, or `NotInitialized`. |
+| `is_verifier(addr)` | — | Whether `addr` is a verifier. |
+| `submit_kyc(donor, data_hash)` | donor | A donor submits the hash of its SEP-12 data. |
+| `submit_kyb(org, data_hash)` | org | An organisation submits the hash of its SEP-12 data. |
+| `verify(verifier, addr)` | verifier | `Pending` → `Verified`. |
+| `reject(verifier, addr)` | verifier | `Pending` → `Rejected`; the owner may submit again. |
+| `revoke(verifier, addr)` | verifier | `Verified` → `Revoked`. |
+| `is_verified(addr, kind)` | — | `true` only for a `Verified` record of that kind. |
+| `get_record(addr)` | — | The record, or nothing. |
+
+A verifier never decides on its own record (`SelfVerification`).
+
+## Errors
+
+| Code | Error | When |
+|---|---|---|
+| 1 | `Unauthorized` | The caller is not the admin. |
+| 2 | `NotVerifier` | The caller is not a verifier. |
+| 3 | `NotFound` | The address has no record. |
+| 4 | `AlreadySubmitted` | A pending or verified record exists. |
+| 5 | `InvalidStatus` | The transition is not allowed. |
+| 6 | `SelfVerification` | A verifier decides on itself. |
+| 7 | `AlreadyInitialized` | `init` called twice. |
+| 8 | `NotInitialized` | Called before `init`. |
