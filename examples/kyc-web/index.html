@@ -238,3 +238,77 @@
     </li>
   </ol>
 
+  <footer>
+    Contrato <span class="mono" id="cid"></span> · Testnet<br>
+    <a id="explorer" target="_blank" rel="noopener">Ver en el explorador</a> ·
+    <a href="https://truway.gitbook.io" target="_blank" rel="noopener">Documentación de Truway</a>
+  </footer>
+</div>
+<div class="toast" id="toast" role="status" aria-live="assertive"></div>
+
+<script src="https://unpkg.com/@stellar/stellar-sdk/dist/stellar-sdk.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js" defer></script>
+<script>
+// Testnet instance from deployments/testnet.json.
+const CONTRACT_ID = "CBCFWP6Y6WDQULHV4CBRISSQYFLW5KBUWP7T2Z5SQYRDQS53LN4TCXGQ";
+const RPC_URL = "https://soroban-testnet.stellar.org";
+const S = window.StellarSdk;
+const Rpc = S.rpc || S.SorobanRpc;
+const server = new Rpc.Server(RPC_URL);
+const PASSPHRASE = S.Networks.TESTNET;
+const $ = (id) => document.getElementById(id);
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+$("cid").textContent = CONTRACT_ID.slice(0, 6) + "…" + CONTRACT_ID.slice(-4);
+$("explorer").href = "https://stellar.expert/explorer/testnet/contract/" + CONTRACT_ID;
+
+// ---- game state (saved, so a reload keeps the progress) ----
+const KEY = "truway-kyc-game";
+let game = { step: 1, xp: 0, kind: null, account: null };
+try { game = { ...game, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(game)); } catch {} };
+
+// ---- mascot ----
+const tru = $("tru");
+function mood(state, text, ms = 1600) {
+  tru.classList.remove("wave", "happy", "sad", "thinking");
+  if (state !== "idle") tru.classList.add(state);
+  if (text) $("say").textContent = text;
+  clearTimeout(mood.t);
+  if (state !== "idle" && state !== "thinking") mood.t = setTimeout(() => tru.classList.remove(state), ms);
+}
+(function blink() {
+  tru.classList.add("blink");
+  setTimeout(() => tru.classList.remove("blink"), 200);
+  setTimeout(blink, 3000 + Math.random() * 2000);
+})();
+setTimeout(() => tru.classList.remove("wave"), 1600);
+
+// ---- sound: a short "ding" made in the browser, only after a click ----
+let muted = false, audio = null;
+$("mute").onclick = () => { muted = !muted; $("mute").textContent = muted ? "🔇" : "🔊";
+  $("mute").setAttribute("aria-label", muted ? "Activar sonidos" : "Silenciar sonidos"); };
+function ding(ok = true) {
+  if (muted) return;
+  try {
+    audio = audio || new AudioContext();
+    const t = audio.currentTime;
+    (ok ? [880, 1320] : [220, 180]).forEach((f, i) => {
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.type = ok ? "triangle" : "sawtooth"; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t + i * 0.09);
+      g.gain.exponentialRampToValueAtTime(ok ? 0.18 : 0.06, t + i * 0.09 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.09 + 0.25);
+      o.connect(g).connect(audio.destination); o.start(t + i * 0.09); o.stop(t + i * 0.09 + 0.3);
+    });
+  } catch {}
+}
+function party(big) {
+  if (reduced || !window.confetti) return;
+  confetti({ particleCount: big ? 160 : 50, spread: big ? 100 : 60, origin: { y: big ? 0.5 : 0.3 },
+             colors: ["#1E42D8", "#22C55E", "#F59E0B", "#ffffff"] });
+}
+function toast(msg, bad) {
+  const t = $("toast"); t.textContent = msg; t.className = "toast show" + (bad ? " bad" : "");
+  clearTimeout(toast.t); toast.t = setTimeout(() => (t.className = "toast"), 3200);
+}
+
