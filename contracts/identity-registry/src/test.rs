@@ -1,6 +1,6 @@
 extern crate std;
 
-use crate::{IdentityRegistry, IdentityRegistryClient};
+use crate::{Error, IdentityRegistry, IdentityRegistryClient};
 use soroban_sdk::testutils::Address as _;
 use soroban_sdk::{Address, Env};
 
@@ -16,12 +16,17 @@ fn setup() -> Ctx {
     let admin = Address::generate(&env);
     let contract_id = env.register(IdentityRegistry, ());
     let client = IdentityRegistryClient::new(&env, &contract_id);
+    client.init(&admin);
     Ctx { env, client, admin }
 }
 
 #[test]
-fn registers_the_contract() {
+fn init_cannot_run_twice() {
     let ctx = setup();
-    assert!(!ctx.client.address.to_string().is_empty());
-    let _ = (&ctx.env, &ctx.admin);
+    let other = Address::generate(&ctx.env);
+    assert_eq!(
+        ctx.client.try_init(&other),
+        Err(Ok(Error::AlreadyInitialized))
+    );
+    let _ = &ctx.admin;
 }
