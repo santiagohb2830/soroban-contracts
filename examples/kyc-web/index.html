@@ -184,3 +184,57 @@
     <p>Verifica tu identidad en Stellar en 5 pasos. Tus datos nunca salen de tu navegador: solo viaja su huella.</p>
   </header>
 
+  <ol class="path" id="path">
+    <li class="step current" data-step="1">
+      <div class="node" aria-hidden="true">1</div>
+      <div class="card"><span class="tag">+10 XP</span><h2>Conecta tu wallet</h2>
+        <div class="body-c">
+          <p>Tu wallet es tu firma: nadie puede registrarse en tu nombre.</p>
+          <button class="btn" id="connect">Conectar Rabet</button>
+          <div class="warn" id="noRabet" hidden>No encontramos Rabet en este navegador.
+            <a href="https://rabet.io" target="_blank" rel="noopener">Instálala aquí</a>, crea una cuenta en Testnet y recarga.</div>
+          <div class="note mono" id="account"></div>
+        </div></div>
+    </li>
+    <li class="step locked" data-step="2">
+      <div class="node" aria-hidden="true">🔒</div>
+      <div class="card"><span class="tag">+10 XP</span><h2>¿Quién eres?</h2>
+        <div class="body-c">
+          <p>Los donantes hacen KYC. Las fundaciones hacen KYB.</p>
+          <div class="choices">
+            <button class="choice" data-kind="Donor" aria-pressed="false"><b>🙋</b>Donante</button>
+            <button class="choice" data-kind="Org" aria-pressed="false"><b>🏛️</b>Fundación</button>
+          </div>
+        </div></div>
+    </li>
+    <li class="step locked" data-step="3">
+      <div class="node" aria-hidden="true">🔒</div>
+      <div class="card"><span class="tag">+20 XP</span><h2>Tus datos, tu huella</h2>
+        <div class="body-c">
+          <p>Escribe tus datos y mira cómo se convierten en una huella. Es imposible volver de la huella a los datos.</p>
+          <div id="fields"></div>
+          <div class="hash" id="hash"><small>Huella SHA-256 (esto es lo único que sale)</small>—</div>
+          <button class="btn" id="toSign">Listo, ya está mi huella</button>
+        </div></div>
+    </li>
+    <li class="step locked" data-step="4">
+      <div class="node" aria-hidden="true">🔒</div>
+      <div class="card"><span class="tag">+30 XP</span><h2>Firma y envía</h2>
+        <div class="body-c">
+          <p>Firmas con Rabet y tu huella queda en Stellar, pendiente de revisión.</p>
+          <button class="btn" id="submit">Firmar y enviar a Stellar</button>
+          <div class="note" id="txNote"></div>
+        </div></div>
+    </li>
+    <li class="step locked" data-step="5">
+      <div class="node" aria-hidden="true">🔒</div>
+      <div class="card"><span class="tag">+50 XP</span><h2>El verificador te aprueba</h2>
+        <div class="body-c">
+          <p>Fecolsure revisa tus documentos por fuera y pone su sello. Cualquiera puede comprobarlo, sin ver tus datos.</p>
+          <div class="seal" id="seal"><div>✓<br>VERIFICADO<br><small>en Stellar</small></div></div>
+          <div class="status" id="status">Estado: pendiente</div>
+          <button class="btn green" id="check">¿Ya estoy verificado?</button>
+        </div></div>
+    </li>
+  </ol>
+
