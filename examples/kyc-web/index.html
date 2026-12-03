@@ -48,3 +48,22 @@
                    background: var(--card); border-right: 2px solid var(--line); border-bottom: 2px solid var(--line);
                    transform: translateX(-50%) rotate(45deg); }
 
+  /* Mascot */
+  .tru { width: 120px; height: 120px; display: block; margin: 12px auto 0; overflow: visible; }
+  .tru .body { transform-origin: 60px 110px; animation: breathe 3s ease-in-out infinite; }
+  .tru .lid { transform-origin: center; transform-box: fill-box; transform: scaleY(0); }
+  .tru.blink .lid { animation: blink .18s ease-in-out; }
+  .tru .arm-r { transform-origin: 96px 70px; transform-box: view-box; }
+  .tru.wave .arm-r { animation: wave .5s ease-in-out 3; }
+  .tru.happy .body { animation: hop .45s cubic-bezier(.34,1.56,.64,1) 2; }
+  .tru.sad .body { animation: none; transform: scale(.92, .88) translateY(8px); transition: transform .3s; }
+  .tru .mouth-happy, .tru .mouth-sad, .tru .mouth-o { opacity: 0; }
+  .tru .mouth-idle { opacity: 1; }
+  .tru.happy .mouth-idle, .tru.sad .mouth-idle, .tru.thinking .mouth-idle { opacity: 0; }
+  .tru.happy .mouth-happy, .tru.wave .mouth-happy { opacity: 1; }
+  .tru.wave .mouth-idle { opacity: 0; }
+  .tru.sad .mouth-sad { opacity: 1; }
+  .tru.thinking .mouth-o { opacity: 1; }
+  .tru.thinking .pupils { transform: translate(3px, -4px); }
+  .tru .pupils { transition: transform .25s; }
+
