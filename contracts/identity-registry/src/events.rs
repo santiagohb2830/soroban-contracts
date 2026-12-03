@@ -19,3 +19,11 @@ pub struct IdentityVerified {
     pub kind: Kind,
     pub verifier: Address,
 }
+
+#[contractevent]
+pub struct IdentityRejected {
+    #[topic]
+    pub addr: Address,
+    pub kind: Kind,
+    pub verifier: Address,
+}

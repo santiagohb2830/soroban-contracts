@@ -2,6 +2,7 @@ use soroban_sdk::testutils::{Address as _, Events as _};
 use soroban_sdk::{Address, BytesN, Env, Event};
 
 use crate::events::{
+    IdentityRejected,
     IdentitySubmitted,
     IdentityVerified,
 };
@@ -99,6 +100,41 @@ fn verification_emits_identity_kind_and_verifier() {
 
     assert_eq!(
         ctx.client.try_verify(&ctx.verifier, &org),
+        Err(Ok(Error::InvalidStatus))
+    );
+    assert!(ctx
+        .env
+        .events()
+        .all()
+        .filter_by_contract(&ctx.client.address)
+        .events()
+        .is_empty());
+}
+
+#[test]
+fn rejection_emits_identity_kind_and_verifier() {
+    let ctx = setup();
+    let org = Address::generate(&ctx.env);
+    ctx.client.add_verifier(&ctx.verifier);
+    ctx.client
+        .submit_kyb(&org, &BytesN::from_array(&ctx.env, &[1; 32]));
+
+    ctx.client.reject(&ctx.verifier, &org);
+    assert_eq!(
+        ctx.env
+            .events()
+            .all()
+            .filter_by_contract(&ctx.client.address),
+        [IdentityRejected {
+            addr: org.clone(),
+            kind: Kind::Org,
+            verifier: ctx.verifier.clone(),
+        }
+        .to_xdr(&ctx.env, &ctx.client.address)]
+    );
+
+    assert_eq!(
+        ctx.client.try_reject(&ctx.verifier, &org),
         Err(Ok(Error::InvalidStatus))
     );
     assert!(ctx

@@ -18,7 +18,7 @@
 use soroban_sdk::{contractimpl, Address, Env};
 
 use crate::contract::{IdentityRegistry, IdentityRegistryArgs, IdentityRegistryClient};
-use crate::events::IdentityVerified;
+use crate::events::{IdentityRejected, IdentityVerified};
 use crate::storage;
 use crate::types::{Error, Record, Status};
 
@@ -38,7 +38,13 @@ impl IdentityRegistry {
 
     /// Rejects a pending submission. The owner can submit again afterwards.
     pub fn reject(env: Env, verifier: Address, addr: Address) -> Result<(), Error> {
-        decide(&env, &verifier, &addr, Status::Pending, Status::Rejected)?;
+        let record = decide(&env, &verifier, &addr, Status::Pending, Status::Rejected)?;
+        IdentityRejected {
+            addr,
+            kind: record.kind,
+            verifier,
+        }
+        .publish(&env);
         Ok(())
     }
 
