@@ -458,3 +458,37 @@ $("submit").onclick = async (e) => {
   } finally { btn.disabled = false; btn.textContent = "Firmar y enviar a Stellar"; }
 };
 
+// ---- step 5: public check ----
+$("check").onclick = async (e) => {
+  const card = e.target.closest(".card");
+  if (!game.account) return fail(card, "Primero conecta tu wallet", "Vuelve al paso 1");
+  mood("thinking", "Preguntándole a Stellar… 🔎");
+  try {
+    const kindVal = S.xdr.ScVal.scvVec([S.xdr.ScVal.scvSymbol(game.kind || "Donor")]);
+    const ok = await read("is_verified", new S.Address(game.account).toScVal(), kindVal);
+    const rec = await read("get_record", new S.Address(game.account).toScVal());
+    const st = rec ? (Array.isArray(rec.status) ? rec.status[0] : rec.status) : "sin registro";
+    const names = { Pending: "pendiente", Verified: "verificado", Rejected: "rechazado", Revoked: "revocado" };
+    $("status").textContent = "Estado: " + (names[st] || st);
+    tru.classList.remove("thinking");
+    const seal = $("seal");
+    if (ok) {
+      seal.className = "seal on"; seal.innerHTML = "<div>✓<br>VERIFICADO<br><small>en Stellar</small></div>";
+      if (game.step === 5) complete(5, "¡Verificado! Ya puedes donar con confianza 🏆");
+      else mood("happy", "¡Sigues verificado! 🏆");
+    } else if (st === "Revoked" || st === "Rejected") {
+      seal.className = "seal on off"; seal.innerHTML = "<div>✕<br>" + names[st].toUpperCase() + "</div>";
+      fail(card, "El verificador quitó el sello", "Estado: " + names[st]);
+    } else {
+      mood("idle", "Todavía en revisión. Fecolsure debe aprobarte ⏳"); toast("Aún pendiente de verificación");
+    }
+  } catch (err) {
+    tru.classList.remove("thinking"); fail(card, "No pude consultar", explain(err));
+  }
+};
+
+render();
+if (game.step > 1) mood("idle", "¡Hola de nuevo! Sigamos donde íbamos");
+</script>
+</body>
+</html>
