@@ -1,0 +1,308 @@
+// truway. Portal de identidad: KYC (donors) and KYB (organisations) on
+// identity-registry, Stellar testnet. Personal data never leaves the browser:
+// only its SHA-256 is sent, signed with the user's Rabet wallet.
+
+// Testnet instance from deployments/testnet.json.
+const CONTRACT_ID = "CBCFWP6Y6WDQULHV4CBRISSQYFLW5KBUWP7T2Z5SQYRDQS53LN4TCXGQ";
+const RPC_URL = "https://soroban-testnet.stellar.org";
+const EXPERT = "https://stellar.expert/explorer/testnet";
+// Read-only simulations need any funded source account to load a sequence
+// number; it signs nothing. This is the demo admin of the instance.
+const READER = "GC2CQKPAJXJCFGYTM5X3KLDG3CXHVI7X2EHGDFKTK2IOB3L6LWGWFV46";
+
+const S = window.StellarSdk;
+const Rpc = S.rpc || S.SorobanRpc;
+const server = new Rpc.Server(RPC_URL);
+const PASSPHRASE = S.Networks.TESTNET;
+const $ = (id) => document.getElementById(id);
+const short = (a) => (a ? a.slice(0, 6) + "…" + a.slice(-4) : "—");
+
+// ---- state (personal fields are never stored, only the hash) ----
+const KEY = "truway-identity-portal";
+let st = { step: 1, kind: "Org", kindChosen: false, account: null, hash: null, tx: null };
+try { st = { ...st, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
+let entityName = null; // in memory only
+
+// ---- navigation ----
+// A step is done only when its outcome exists; the lookup (5) is always open.
+const isDone = (n) => ({ 1: !!st.account, 2: !!st.account && !!st.kindChosen, 3: !!st.hash, 4: !!st.tx, 5: false })[n];
+const canOpen = (n) => n === 1 || n === 5 || [...Array(n - 1)].every((_, i) => isDone(i + 1));
+function go(step) {
+  st.step = step; save();
+  document.querySelectorAll(".view").forEach((v) => v.classList.toggle("on", +v.dataset.view === step));
+  document.querySelectorAll("#steps li").forEach((li) => {
+    const n = +li.dataset.step;
+    li.className = n === step ? "cur" : canOpen(n) ? "done" : "";
+    li.querySelector(".tick").textContent = n !== step && isDone(n) ? "✓" : "";
+    li.querySelector("button").setAttribute("aria-current", n === step ? "step" : "false");
+  });
+  window.scrollTo({ top: 0 });
+  if (step === 3) renderFields();
+  if (step === 4) renderSummary();
+  if (step === 5) renderMine();
+}
+document.querySelectorAll("#steps li").forEach((li) => {
+  li.querySelector("button").onclick = () => { const n = +li.dataset.step; if (canOpen(n)) go(n); };
+});
+$("home").onclick = (e) => { e.preventDefault(); go(1); };
+$("navLookup").onclick = () => { go(5); $("anyAddr").focus(); };
+document.querySelectorAll("[data-goto-lookup]").forEach((b) => (b.onclick = $("navLookup").onclick));
+
+function msg(id, text, kind = "info") {
+  const el = $(id);
+  el.textContent = text; el.className = "msg on " + kind;
+}
+function clearMsg(id) { $(id).className = "msg"; }
+function busy(btn, on) { btn.classList.toggle("busy", on); btn.disabled = on; }
+
+// ---- errors ----
+const ERRORS = { 1: "No autorizado.", 2: "Esa dirección no es un verificador autorizado.", 3: "Esa dirección no tiene registro.",
+  4: "Esta cuenta ya tiene un registro pendiente o verificado.", 5: "Ese cambio de estado no está permitido.",
+  6: "Un verificador no puede decidir sobre su propia identidad.", 7: "El registro ya fue inicializado.", 8: "El registro no está inicializado." };
+function errText(e) {
+  if (!e) return "Error desconocido";
+  if (typeof e === "string") return e;
+  const t = e.message || e.error || e.reason || e.detail;
+  if (t) return typeof t === "string" ? t : errText(t);
+  try { return JSON.stringify(e); } catch { return String(e); }
+}
+function explain(e) {
+  const t = errText(e), m = t.match(/Error\(Contract, #(\d+)\)/);
+  if (m) return ERRORS[m[1]] || "Error del contrato #" + m[1];
+  if (/lock/i.test(t)) return "Rabet está bloqueada: ábrela, escribe tu contraseña y vuelve a intentar.";
+  if (/reject|denied|cancel/i.test(t)) return "Cancelaste la solicitud en Rabet.";
+  if (/network|passphrase/i.test(t)) return "Cambia la red de Rabet a Testnet y vuelve a intentar.";
+  return t;
+}
+
+// ---- Stellar helpers ----
+async function simulate(method, args, source = READER) {
+  const account = await server.getAccount(source);
+  const tx = new S.TransactionBuilder(account, { fee: S.BASE_FEE, networkPassphrase: PASSPHRASE })
+    .addOperation(new S.Contract(CONTRACT_ID).call(method, ...args)).setTimeout(30).build();
+  const sim = await server.simulateTransaction(tx);
+  if (!Rpc.Api.isSimulationSuccess(sim)) throw new Error(sim.error || "Simulación fallida");
+  return S.scValToNative(sim.result.retval);
+}
+async function invoke(method, args) {
+  const account = await server.getAccount(st.account);
+  const tx = new S.TransactionBuilder(account, { fee: S.BASE_FEE, networkPassphrase: PASSPHRASE })
+    .addOperation(new S.Contract(CONTRACT_ID).call(method, ...args)).setTimeout(120).build();
+  const prepared = await server.prepareTransaction(tx);
+  const res = await window.rabet.sign(prepared.toXDR(), "testnet");
+  if (!res || !res.xdr) throw res || new Error("Rabet no devolvió la firma");
+  const sent = await server.sendTransaction(S.TransactionBuilder.fromXDR(res.xdr, PASSPHRASE));
+  if (sent.status === "ERROR") throw new Error("La red rechazó la transacción");
+  for (let i = 0; i < 30; i++) {
+    const r = await server.getTransaction(sent.hash);
+    if (r.status === "SUCCESS") return sent.hash;
+    if (r.status === "FAILED") throw new Error("La transacción falló");
+    await new Promise((ok) => setTimeout(ok, 1000));
+  }
+  throw new Error("Sin confirmación todavía. Revisa en unos segundos.");
+}
+const addrVal = (a) => new S.Address(a).toScVal();
+const kindVal = (k) => S.xdr.ScVal.scvVec([S.xdr.ScVal.scvSymbol(k)]);
+const enumName = (v) => (Array.isArray(v) ? v[0] : v);
+async function getRecord(addr) {
+  const r = await simulate("get_record", [addrVal(addr)]);
+  return r ? { ...r, status: enumName(r.status), kind: enumName(r.kind) } : null;
+}
+// Friendbot funds new testnet accounts, so first-time users never meet it.
+async function ensureFunded(addr) {
+  try { await server.getAccount(addr); return; } catch {}
+  const r = await fetch("https://friendbot.stellar.org/?addr=" + encodeURIComponent(addr));
+  if (!r.ok) { try { await server.getAccount(addr); return; } catch {} throw new Error("No pudimos fondear tu cuenta de prueba. Intenta de nuevo."); }
+}
+
+// ---- 01 Connect ----
+function showWho() {
+  $("who").textContent = short(st.account);
+  $("who").classList.toggle("on", !!st.account);
+}
+window.addEventListener("load", () => setTimeout(() => { if (!window.rabet) $("noRabet").classList.add("on"); }, 1000));
+$("connect").onclick = async () => {
+  clearMsg("msg1");
+  if (!window.rabet) { $("noRabet").classList.add("on"); window.open("https://rabet.io", "_blank", "noopener"); return; }
+  const btn = $("connect"); busy(btn, true);
+  try {
+    let res;
+    try {
+      res = await window.rabet.connect();
+      if (!res || !res.publicKey) throw res || new Error("Rabet no devolvió una cuenta");
+    } catch (e) {
+      $("rabetHelp").classList.add("on"); $("rabetWhy").textContent = "Detalle de Rabet: " + errText(e);
+      return;
+    }
+    $("rabetHelp").classList.remove("on");
+    if (st.account !== res.publicKey) st.tx = null;
+    st.account = res.publicKey; save(); showWho();
+    msg("msg1", "Conectado. Preparando tu cuenta de prueba…");
+    await ensureFunded(st.account);
+    checkVerifier();
+    go(2);
+  } catch (e) {
+    msg("msg1", explain(e), "bad");
+  } finally { busy(btn, false); }
+};
+$("retry").onclick = () => $("connect").click();
+
+// ---- 02 Kind ----
+document.querySelectorAll(".choice").forEach((c) => (c.onclick = () => { setKind(c.dataset.kind); st.kindChosen = true; save(); go(3); }));
+function setKind(k) {
+  if (st.kind !== k) { st.hash = null; st.tx = null; }
+  st.kind = k; save();
+  document.querySelectorAll(".choice").forEach((c) => c.setAttribute("aria-pressed", c.dataset.kind === k));
+}
+
+// ---- 03 Fields and hash (same format as scripts/demo-kyc.sh) ----
+const FIELDS = {
+  Donor: [["first_name", "Nombre", "María"], ["last_name", "Apellido", "Gómez"], ["id_type", "Tipo de documento", null],
+          ["id_number", "Número de documento", "1000000000"], ["email_address", "Correo", "maria@ejemplo.org"]],
+  Org: [["organization.name", "Nombre de la organización", "Asociación de ejemplo"], ["organization.VAT_number", "NIT", "900000000-0"],
+        ["organization.registration_number", "Matrícula / registro", "REG-0001"], ["organization.registered_address", "Dirección", "Ocaña, Norte de Santander"]],
+};
+let drawn = null;
+function renderFields() {
+  const org = st.kind === "Org";
+  $("eb3").textContent = "Paso 3 de 5 / Registro " + (org ? "KYB" : "KYC");
+  $("h3").textContent = org ? "Identidad de la organización" : "Identidad del donante";
+  $("formTitle").textContent = org ? "Organización (KYB)" : "Donante (KYC)";
+  $("switchKind").textContent = org ? "Donante (KYC)" : "Organización (KYB)";
+  if (drawn === st.kind) return updateHash();
+  drawn = st.kind;
+  $("fields").innerHTML = "";
+  for (const [key, label, ph] of FIELDS[st.kind]) {
+    const f = document.createElement("div"); f.className = "field";
+    const id = "f_" + key.replace(/\W/g, "_");
+    const l = document.createElement("label"); l.htmlFor = id; l.textContent = label;
+    let input;
+    if (key === "id_type") {
+      input = document.createElement("select");
+      for (const [v, t] of [["CC", "Cédula de ciudadanía"], ["CE", "Cédula de extranjería"], ["PA", "Pasaporte"]]) {
+        const o = document.createElement("option"); o.value = v; o.textContent = t; input.appendChild(o);
+      }
+    } else {
+      input = document.createElement("input"); input.placeholder = ph; input.autocomplete = "off";
+    }
+    input.id = id; input.dataset.key = key; input.oninput = input.onchange = updateHash;
+    f.append(l, input); $("fields").appendChild(f);
+  }
+  updateHash();
+}
+$("switchKind").onclick = () => { setKind(st.kind === "Org" ? "Donor" : "Org"); renderFields(); };
+async function sep12Hash() {
+  const data = {};
+  for (const el of $("fields").querySelectorAll("[data-key]")) data[el.dataset.key] = el.value.trim();
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(data)));
+  return Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+async function updateHash() {
+  const filled = [...$("fields").querySelectorAll("input")].some((i) => i.value.trim());
+  const h = await sep12Hash();
+  $("hash").textContent = filled ? h : "Escribe los datos para generar la huella";
+  $("hash").classList.toggle("live", filled);
+}
+$("toSign").onclick = async () => {
+  const empty = [...$("fields").querySelectorAll("input")].filter((i) => !i.value.trim());
+  if (empty.length) { msg("msg3", "Completa todos los campos para generar la huella.", "bad"); empty[0].focus(); return; }
+  clearMsg("msg3");
+  st.hash = await sep12Hash(); save();
+  entityName = $("fields").querySelector("input").value.trim() +
+    (st.kind === "Donor" ? " " + ($("fields").querySelectorAll("input")[1]?.value.trim() || "") : "");
+  go(4);
+};
+
+// ---- 04 Sign and send ----
+function renderSummary() {
+  $("sKind").textContent = st.kind === "Org" ? "Organización · KYB (submit_kyb)" : "Donante · KYC (submit_kyc)";
+  $("sAddr").textContent = st.account || "Conecta tu wallet";
+  $("sHash").textContent = st.hash || "—";
+  $("sContract").textContent = CONTRACT_ID;
+}
+$("submit").onclick = async () => {
+  clearMsg("msg4");
+  if (!st.account || !window.rabet) { msg("msg4", "Primero conecta tu wallet en el paso 1.", "bad"); return; }
+  if (!st.hash) { msg("msg4", "Genera tu huella en el paso 3.", "bad"); return; }
+  const btn = $("submit"); busy(btn, true);
+  msg("msg4", "Revisa la ventana de Rabet y firma la solicitud…");
+  try {
+    const bytes = new Uint8Array(st.hash.match(/../g).map((h) => parseInt(h, 16)));
+    const method = st.kind === "Org" ? "submit_kyb" : "submit_kyc";
+    st.tx = await invoke(method, [addrVal(st.account), S.nativeToScVal(bytes, { type: "bytes" })]); save();
+    msg("msg4", "Registro enviado a Stellar. Queda pendiente de revisión.", "ok");
+    setTimeout(() => go(5), 700);
+  } catch (e) {
+    msg("msg4", explain(e), "bad");
+  } finally { busy(btn, false); }
+};
+
+// ---- 05 Status, verifier panel and public lookup ----
+const LABELS = { Pending: "PENDIENTE", Verified: "VERIFICADA", Rejected: "RECHAZADA", Revoked: "REVOCADA" };
+function paintStatus(el, rec, kindEl) {
+  const s = rec ? rec.status : null;
+  el.className = "status " + (s || "");
+  el.querySelector("b").textContent = s ? LABELS[s] : "SIN REGISTRO";
+  if (kindEl) kindEl.textContent = rec ? (rec.kind === "Org" ? "Organización / KYB" : "Donante / KYC") : "";
+}
+function renderMine() {
+  $("myAddr").textContent = st.account ? short(st.account) : "conecta tu wallet";
+  $("entity").textContent = entityName || (st.kind === "Org" ? "Tu organización" : "Tu registro");
+  $("evidence").href = st.tx ? EXPERT + "/tx/" + st.tx : EXPERT + "/contract/" + CONTRACT_ID;
+  $("mine").hidden = !st.account;
+  if (st.account) $("check").click();
+}
+$("check").onclick = async () => {
+  if (!st.account) return;
+  const btn = $("check"); busy(btn, true); clearMsg("msg5");
+  try {
+    const rec = await getRecord(st.account);
+    paintStatus($("status"), rec, $("stKind"));
+    $("myVerifier").textContent = rec && rec.verifier ? "Verificador autorizado: " + short(rec.verifier) : "Verificador: en espera de revisión";
+    if (!rec) msg("msg5", "Esta cuenta aún no tiene registro. Completa los pasos 2 a 4.", "info");
+    else if (rec.status === "Pending") msg("msg5", "Tu solicitud está en revisión. El verificador debe aprobarla.", "info");
+  } catch (e) { msg("msg5", explain(e), "bad"); }
+  finally { busy(btn, false); }
+};
+async function checkVerifier() {
+  if (!st.account) return;
+  try { $("verifierCard").hidden = !(await simulate("is_verifier", [addrVal(st.account)])); } catch { $("verifierCard").hidden = true; }
+}
+document.querySelectorAll("[data-decide]").forEach((b) => (b.onclick = async () => {
+  const addr = $("vAddr").value.trim();
+  clearMsg("msgV");
+  if (!/^G[A-Z2-7]{55}$/.test(addr)) { msg("msgV", "Escribe una dirección Stellar válida (empieza por G).", "bad"); return; }
+  busy(b, true); msg("msgV", "Firma la decisión en Rabet…");
+  try {
+    const h = await invoke(b.dataset.decide, [addrVal(st.account), addrVal(addr)]);
+    const done = { verify: "verificada", reject: "rechazada", revoke: "revocada" }[b.dataset.decide];
+    msg("msgV", "Identidad " + done + ". Transacción " + h.slice(0, 10) + "…", "ok");
+  } catch (e) { msg("msgV", explain(e), "bad"); }
+  finally { busy(b, false); }
+}));
+$("anyCheck").onclick = async () => {
+  const addr = $("anyAddr").value.trim(), out = $("anyResult"), btn = $("anyCheck");
+  if (!/^G[A-Z2-7]{55}$/.test(addr)) { out.innerHTML = '<div class="msg on bad">Escribe una dirección Stellar válida (empieza por G).</div>'; return; }
+  busy(btn, true); out.innerHTML = "";
+  try {
+    const rec = await getRecord(addr);
+    const box = document.createElement("div");
+    box.innerHTML = '<div class="status"><b></b><span></span></div><p class="meta"></p>';
+    paintStatus(box.firstChild, rec, box.querySelector("span"));
+    box.querySelector(".meta").textContent = rec
+      ? "Huella: " + Array.from(rec.data_hash, (b) => b.toString(16).padStart(2, "0")).join("").slice(0, 16) + "… · " +
+        (rec.verifier ? "Verificador " + short(rec.verifier) : "Sin verificador aún")
+      : "Esta dirección nunca se ha registrado.";
+    out.appendChild(box);
+  } catch (e) { out.innerHTML = '<div class="msg on bad"></div>'; out.firstChild.textContent = explain(e); }
+  finally { busy(btn, false); }
+};
+$("anyAddr").addEventListener("keydown", (e) => { if (e.key === "Enter") $("anyCheck").click(); });
+
+// ---- boot ----
+$("contractLink").href = EXPERT + "/contract/" + CONTRACT_ID;
+setKind(st.kind);
+showWho();
+checkVerifier();
+go(canOpen(st.step) ? st.step : 1);
