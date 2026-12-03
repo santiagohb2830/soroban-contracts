@@ -24,6 +24,7 @@ and anyone can rebuild a budget execution report or a general ledger from the ev
 | Contract | Status | What it does | Reference |
 |---|---|---|---|
 | `budget-treasury` | Active, testnet | Reference implementation of Proof of Spend: budget lines per funder, expenses and payments with two signers and a supporting document | [README](contracts/budget-treasury/README.md) |
+| `identity-registry` | Prototype, testnet | KYC of donors and KYB of organisations: the address submits the hash of its SEP-12 data and an appointed verifier approves it; other contracts ask `is_verified` | [README](contracts/identity-registry/README.md), [KYC and KYB](docs/kyc-kyb.md) |
 | `fund-tracker` | Legacy | Budget allocated to each project, attested by the platform | [README](contracts/fund-tracker/README.md) |
 | `expense-anchor` | Legacy | Expenses anchored by the platform with the hash of their receipt | [README](contracts/expense-anchor/README.md) |
 | `sbt-badge` | Legacy | Non-transferable reputation badges | [README](contracts/sbt-badge/README.md) |
@@ -102,6 +103,7 @@ It is an internal review, not an independent audit.
 .
 ├── contracts/
 │   ├── budget-treasury/  Proof of Spend reference implementation
+│   ├── identity-registry/  KYC and KYB with SEP-12 hashes
 │   └── fund-tracker/, expense-anchor/, sbt-badge/   legacy
 ├── packages/
 │   └── common/           truway-common: TTL policy shared by every contract
