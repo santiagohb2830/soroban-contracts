@@ -1,0 +1,138 @@
+//! Tests for the submissions (#4, #5).
+extern crate std;
+
+use crate::{Error, IdentityRegistry, IdentityRegistryClient, Kind, Status};
+use soroban_sdk::testutils::{Address as _, Ledger as _};
+use soroban_sdk::{Address, BytesN, Env};
+
+struct Ctx {
+    env: Env,
+    client: IdentityRegistryClient<'static>,
+    verifier: Address,
+}
+
+fn setup() -> Ctx {
+    let env = Env::default();
+    env.mock_all_auths();
+    let contract_id = env.register(IdentityRegistry, ());
+    let client = IdentityRegistryClient::new(&env, &contract_id);
+    let admin = Address::generate(&env);
+    let verifier = Address::generate(&env);
+    client.init(&admin);
+    client.add_verifier(&verifier);
+    Ctx {
+        env,
+        client,
+        verifier,
+    }
+}
+
+fn hash(env: &Env, n: u8) -> BytesN<32> {
+    BytesN::from_array(env, &[n; 32])
+}
+
+#[test]
+fn a_donor_submits_kyc_and_is_pending() {
+    let ctx = setup();
+    let donor = Address::generate(&ctx.env);
+    ctx.env.ledger().set_sequence_number(7);
+
+    ctx.client.submit_kyc(&donor, &hash(&ctx.env, 1));
+
+    let record = ctx.client.get_record(&donor).unwrap();
+    assert_eq!(record.kind, Kind::Donor);
+    assert_eq!(record.status, Status::Pending);
+    assert_eq!(record.data_hash, hash(&ctx.env, 1));
+    assert_eq!(record.verifier, None);
+    assert_eq!(record.updated_ledger, 7);
+    assert!(!ctx.client.is_verified(&donor, &Kind::Donor));
+}
+
+#[test]
+fn an_organisation_submits_kyb_and_is_pending() {
+    let ctx = setup();
+    let org = Address::generate(&ctx.env);
+
+    ctx.client.submit_kyb(&org, &hash(&ctx.env, 2));
+
+    let record = ctx.client.get_record(&org).unwrap();
+    assert_eq!(record.kind, Kind::Org);
+    assert_eq!(record.status, Status::Pending);
+}
+
+#[test]
+fn a_pending_or_verified_address_cannot_submit_again() {
+    let ctx = setup();
+    let donor = Address::generate(&ctx.env);
+    ctx.client.submit_kyc(&donor, &hash(&ctx.env, 1));
+    assert_eq!(
+        ctx.client.try_submit_kyc(&donor, &hash(&ctx.env, 9)),
+        Err(Ok(Error::AlreadySubmitted))
+    );
+
+    ctx.client.verify(&ctx.verifier, &donor);
+    assert_eq!(
+        ctx.client.try_submit_kyb(&donor, &hash(&ctx.env, 9)),
+        Err(Ok(Error::AlreadySubmitted))
+    );
+    assert_eq!(
+        ctx.client.get_record(&donor).unwrap().data_hash,
+        hash(&ctx.env, 1)
+    );
+}
+
+#[test]
+fn a_rejected_address_can_submit_again() {
+    let ctx = setup();
+    let org = Address::generate(&ctx.env);
+    ctx.client.submit_kyb(&org, &hash(&ctx.env, 1));
+    ctx.client.reject(&ctx.verifier, &org);
+
+    ctx.client.submit_kyb(&org, &hash(&ctx.env, 3));
+
+    let record = ctx.client.get_record(&org).unwrap();
+    assert_eq!(record.status, Status::Pending);
+    assert_eq!(record.data_hash, hash(&ctx.env, 3));
+    assert_eq!(record.verifier, None);
+}
+
+#[test]
+fn a_revoked_address_can_submit_again() {
+    let ctx = setup();
+    let org = Address::generate(&ctx.env);
+    ctx.client.submit_kyb(&org, &hash(&ctx.env, 1));
+    ctx.client.verify(&ctx.verifier, &org);
+    ctx.client.revoke(&ctx.verifier, &org);
+
+    ctx.client.submit_kyb(&org, &hash(&ctx.env, 4));
+
+    assert_eq!(ctx.client.get_record(&org).unwrap().status, Status::Pending);
+}
+
+#[test]
+fn only_the_owner_can_submit() {
+    let env = Env::default();
+    let contract_id = env.register(IdentityRegistry, ());
+    let client = IdentityRegistryClient::new(&env, &contract_id);
+    let donor = Address::generate(&env);
+
+    // No mocked auth: the donor did not sign.
+    assert!(client.try_submit_kyc(&donor, &hash(&env, 1)).is_err());
+    assert_eq!(client.get_record(&donor), None);
+}
+
+#[test]
+fn full_flow_submit_verify_and_query() {
+    let ctx = setup();
+    let donor = Address::generate(&ctx.env);
+    let org = Address::generate(&ctx.env);
+    ctx.client.submit_kyc(&donor, &hash(&ctx.env, 1));
+    ctx.client.submit_kyb(&org, &hash(&ctx.env, 2));
+
+    ctx.client.verify(&ctx.verifier, &donor);
+    ctx.client.verify(&ctx.verifier, &org);
+
+    assert!(ctx.client.is_verified(&donor, &Kind::Donor));
+    assert!(ctx.client.is_verified(&org, &Kind::Org));
+    assert!(!ctx.client.is_verified(&donor, &Kind::Org));
+}
