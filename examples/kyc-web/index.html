@@ -152,6 +152,7 @@
     <div class="bar" role="progressbar" aria-label="Progreso" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0"><i id="bar"></i></div>
     <div class="xp" id="xpBox" aria-label="Puntos de experiencia">⚡ <span id="xp">0</span></div>
     <button class="icon-btn" id="mute" aria-label="Silenciar sonidos" title="Sonido">🔊</button>
+    <button class="icon-btn" id="reset" aria-label="Reiniciar recorrido" title="Reiniciar">↺</button>
   </div>
 
   <header class="hero">
@@ -485,6 +486,11 @@ $("check").onclick = async (e) => {
   } catch (err) {
     tru.classList.remove("thinking"); fail(card, "No pude consultar", explain(err));
   }
+};
+
+$("reset").onclick = () => {
+  try { localStorage.removeItem(KEY); } catch {}
+  location.reload();
 };
 
 render();
