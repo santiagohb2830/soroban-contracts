@@ -48,3 +48,20 @@ A verifier never decides on its own record (`SelfVerification`).
 | 6 | `SelfVerification` | A verifier decides on itself. |
 | 7 | `AlreadyInitialized` | `init` called twice. |
 | 8 | `NotInitialized` | Called before `init`. |
+
+## Build, test and deploy
+
+```bash
+make test                                    # unit tests for every contract
+stellar contract build --package identity-registry
+
+stellar contract deploy \
+  --wasm target/wasm32v1-none/release/identity_registry.wasm \
+  --source-account <identity> --network testnet --alias identity-registry
+
+stellar contract invoke --id identity-registry --source-account <identity> \
+  --network testnet -- init --admin <G...>
+```
+
+The end-to-end demo on testnet (admin, verifier, organisation and donor) is
+[`scripts/demo-kyc.sh`](../../scripts/demo-kyc.sh).
