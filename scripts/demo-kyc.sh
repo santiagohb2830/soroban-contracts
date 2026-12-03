@@ -9,7 +9,8 @@
 #      kyc-admin, kyc-fecolsure (verifier), kyc-donor and kyc-org.
 #   2. Builds and deploys identity-registry (unless --contract is given).
 #   3. init, add_verifier, submit_kyb (organisation), submit_kyc (donor),
-#      verify both, and reads is_verified / get_record.
+#      verify both, reads is_verified / get_record, then revokes the
+#      organisation and shows that it is no longer verified.
 #
 # Personal data never reaches the ledger: the script hashes the SEP-12 fields
 # locally (SHA-256) and only the hash is submitted. The fields below are demo
@@ -145,12 +146,19 @@ invoke kyc-fecolsure verify --verifier "$VERIFIER" --addr "$ORG"
 invoke kyc-fecolsure verify --verifier "$VERIFIER" --addr "$DONOR"
 
 step "7. Cualquiera puede consultar (sin cuenta ni permisos)"
-printf '  organizacion verificada (Org):  '
-invoke kyc-admin is_verified --addr "$ORG" --kind Org
-printf '  donante verificado (Donor):     '
-invoke kyc-admin is_verified --addr "$DONOR" --kind Donor
-echo "  registro del donante:"
-invoke kyc-admin get_record --addr "$DONOR"
+printf '  organizacion verificada (Org): %s
+'   "$(invoke kyc-admin is_verified --addr "$ORG" --kind Org 2>/dev/null)"
+printf '  donante verificado (Donor):    %s
+'   "$(invoke kyc-admin is_verified --addr "$DONOR" --kind Donor 2>/dev/null)"
+printf '  donante como organizacion:     %s (el tipo tambien cuenta)
+'   "$(invoke kyc-admin is_verified --addr "$DONOR" --kind Org 2>/dev/null)"
+printf '  registro del donante:          %s
+'   "$(invoke kyc-admin get_record --addr "$DONOR" 2>/dev/null)"
+
+step "8. La organizacion deja de cumplir: Fecolsure revoca su sello"
+invoke kyc-fecolsure revoke --verifier "$VERIFIER" --addr "$ORG"
+printf '  organizacion verificada (Org): %s
+'   "$(invoke kyc-admin is_verified --addr "$ORG" --kind Org 2>/dev/null)"
 
 step "Listo"
 echo "  contract_id $contract_id"
