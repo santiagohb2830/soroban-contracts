@@ -47,7 +47,7 @@
       }
     },
     "identity-registry": {
-      "contract_id": "CAZSMZXELGYRC65NKXO44MHZ6XYK6AMZDRSTZLTLLX3GPRS4FRKSYNAI",
+      "contract_id": "CCH3E7DYLWERETQ27VDT32ADJVGM7TWHWZOSQCOF3NDFZQLHTH57CEX4",
       "wasm_hash": "d7080c2349c1488d02c9fc3db934283c3043dd34f1cdc64653469305458a1392",
       "version": "0.1.0",
       "deployed_at": "2026-12-03",

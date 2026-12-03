@@ -3,7 +3,7 @@
 // only its SHA-256 is sent, signed with the user's Rabet wallet.
 
 // Testnet instance from deployments/testnet.json.
-const CONTRACT_ID = "CAZSMZXELGYRC65NKXO44MHZ6XYK6AMZDRSTZLTLLX3GPRS4FRKSYNAI";
+const CONTRACT_ID = "CCH3E7DYLWERETQ27VDT32ADJVGM7TWHWZOSQCOF3NDFZQLHTH57CEX4";
 const RPC_URL = "https://soroban-testnet.stellar.org";
 const EXPERT = "https://stellar.expert/explorer/testnet";
 // Read-only simulations need any funded source account to load a sequence
