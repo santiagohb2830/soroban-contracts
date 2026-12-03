@@ -62,3 +62,26 @@ and hashes; personal data stays off the ledger.
 Anyone holding the original fields can check they match `data_hash`; nobody can recover the
 fields from the hash. If a person's data must be erased, it is deleted from the KYC server and
 the record is revoked: what stays on the ledger identifies no one.
+
+## The Fecolsure case
+
+Fecolsure is a Colombian federation of 45 associations of military veterans across the country.
+The associations do the field work: they support veterans, reservists and their families, and
+vulnerable communities such as children, older adults, people with disabilities and displaced
+families. One of them, Acolsure in Ocaña (Norte de Santander), at the entrance to the Catatumbo
+region, supports families displaced by the conflict. Fecolsure does not run the field work: it
+oversees the associations, gives them financial and legal advice, and makes their impact visible
+to donors.
+
+That oversight role maps onto the registry:
+
+| Who | Role in `identity-registry` |
+|---|---|
+| Fecolsure | **Verifier**: checks each association's legal documents (KYB) and each donor (KYC) |
+| Each association, e.g. Acolsure Ocaña | **Org**: submits its KYB hash; receives funds only once `Verified` |
+| A donor | **Donor**: submits its KYC hash, so the association knows who gives |
+| `budget-treasury` or a payment link | Asks `is_verified(org, Org)` before accepting or paying out |
+
+The result: a donor can check on Stellar that the association they give to was verified by the
+federation, and the federation can show which verified donors funded which association, without
+publishing anyone's personal data.
