@@ -132,6 +132,14 @@ fn a_rejected_donor_can_resubmit_only_as_donor() {
     });
 }
 
+#[test]
+fn a_revoked_donor_can_resubmit_only_as_donor() {
+    assert_donor_resubmission(Status::Revoked, |ctx, donor| {
+        ctx.client.verify(&ctx.verifier, donor);
+        ctx.client.revoke(&ctx.verifier, donor);
+    });
+}
+
 fn assert_donor_resubmission(status: Status, decide: impl FnOnce(&Ctx, &Address)) {
     let ctx = setup();
     let donor = Address::generate(&ctx.env);
@@ -172,6 +180,12 @@ fn a_revoked_address_can_submit_again() {
     ctx.client.verify(&ctx.verifier, &org);
     ctx.client.revoke(&ctx.verifier, &org);
 
+    let revoked = ctx.client.get_record(&org);
+    assert_eq!(
+        ctx.client.try_submit_kyc(&org, &hash(&ctx.env, 4)),
+        Err(Ok(Error::InvalidStatus))
+    );
+    assert_eq!(ctx.client.get_record(&org), revoked);
     ctx.client.submit_kyb(&org, &hash(&ctx.env, 4));
 
     assert_eq!(ctx.client.get_record(&org).unwrap().status, Status::Pending);
@@ -183,10 +197,13 @@ fn only_the_owner_can_submit() {
     let contract_id = env.register(IdentityRegistry, ());
     let client = IdentityRegistryClient::new(&env, &contract_id);
     let donor = Address::generate(&env);
+    let org = Address::generate(&env);
 
     // No mocked auth: the donor did not sign.
     assert!(client.try_submit_kyc(&donor, &hash(&env, 1)).is_err());
     assert_eq!(client.get_record(&donor), None);
+    assert!(client.try_submit_kyb(&org, &hash(&env, 2)).is_err());
+    assert_eq!(client.get_record(&org), None);
 }
 
 #[test]
