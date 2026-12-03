@@ -92,6 +92,45 @@ $("connect").onclick = async () => {
     log("Rabet rechazó la conexión: " + (e.message || e), "bad");
   }
 };
+// SEP-9 field names, in the same order scripts/demo-kyc.sh hashes them.
+const FIELDS = {
+  Donor: [["first_name", "Nombre"], ["last_name", "Apellido"], ["id_type", "Tipo de documento (CC, CE, PA)"],
+          ["id_number", "Número de documento"], ["email_address", "Correo"]],
+  Org: [["organization.name", "Nombre de la organización"], ["organization.VAT_number", "NIT"],
+        ["organization.registration_number", "Matrícula / registro"], ["organization.registered_address", "Dirección"]],
+};
+
+function renderFields() {
+  const kind = $("kind").value;
+  $("fields").innerHTML = "";
+  for (const [key, label] of FIELDS[kind]) {
+    const l = document.createElement("label");
+    l.textContent = label;
+    const i = document.createElement("input");
+    i.dataset.key = key;
+    i.oninput = updateHash;
+    l.appendChild(i);
+    $("fields").appendChild(l);
+  }
+  updateHash();
+}
+
+// Compact JSON in field order, then SHA-256: the data never leaves the page.
+async function sep12Hash() {
+  const data = {};
+  for (const input of $("fields").querySelectorAll("input")) data[input.dataset.key] = input.value.trim();
+  const bytes = new TextEncoder().encode(JSON.stringify(data));
+  return new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+}
+
+const hex = (b) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+
+async function updateHash() {
+  $("hash").textContent = hex(await sep12Hash());
+}
+
+$("kind").onchange = renderFields;
+renderFields();
 </script>
 </body>
 </html>
