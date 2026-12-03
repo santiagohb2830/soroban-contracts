@@ -67,3 +67,24 @@
   .tru.thinking .pupils { transform: translate(3px, -4px); }
   .tru .pupils { transition: transform .25s; }
 
+  /* Path */
+  .path { position: relative; margin: 24px 0 0; padding-left: 0; list-style: none; }
+  .step { display: grid; grid-template-columns: 64px 1fr; gap: 14px; align-items: start; position: relative;
+          padding-bottom: 22px; }
+  .step:not(:last-child)::before { content: ""; position: absolute; left: 31px; top: 64px; bottom: 0; width: 4px;
+                                   border-radius: 4px; background: var(--line); }
+  .step.done:not(:last-child)::before { background: var(--green); }
+  .node { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-size: 24px;
+          font-weight: 900; color: #fff; background: var(--lock); border-bottom: 6px solid var(--lock-d);
+          transition: transform .2s, background .3s, border-color .3s; position: relative; z-index: 1; }
+  .step.current .node { background: var(--blue); border-color: var(--blue-d); animation: pulse 1.8s ease-in-out infinite; }
+  .step.done .node { background: var(--green); border-color: var(--green-d); animation: stamp .35s cubic-bezier(.34,1.56,.64,1); }
+  .card { background: var(--card); border: 2px solid var(--line); border-radius: 20px; padding: 16px;
+          transition: opacity .3s, transform .3s; }
+  .step.locked .card { opacity: .55; }
+  .step.locked .card .body-c { display: none; }
+  .card h2 { margin: 0 0 4px; font-size: 19px; font-weight: 900; }
+  .card p { margin: 0 0 12px; color: var(--muted); font-weight: 600; font-size: 15px; }
+  .card.shake { animation: shake .4s; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 900; color: var(--gold); letter-spacing: .5px; }
+
