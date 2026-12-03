@@ -2,18 +2,25 @@
 # Interactive menu to try identity-registry on testnet by hand.
 #
 # Usage:
-#   scripts/try-kyc.sh [--contract <C...>]
+#   scripts/try-kyc.sh [--contract <C...>] [--verifier <cli-identity>]
 #
 # Uses the instance recorded in deployments/testnet.json unless --contract is
-# given, and the demo verifier key kyc-fecolsure created by
-# scripts/demo-kyc.sh. New donors and organisations are created on the fly
+# given, and the verifier key kyc-fecolsure (created by scripts/demo-kyc.sh)
+# unless --verifier names another CLI identity. New donors and organisations are created on the fly
 # and funded with Friendbot. Only the SHA-256 of the data you type is sent.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 NETWORK=testnet
 contract_id=""
-if [ "${1:-}" = "--contract" ]; then contract_id="$2"; fi
+verifier_key="kyc-fecolsure"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --contract) contract_id="$2"; shift 2 ;;
+    --verifier) verifier_key="$2"; shift 2 ;;
+    *) sed -n '2,12p' "$0" >&2; exit 1 ;;
+  esac
+done
 if [ -z "$contract_id" ]; then
   contract_id=$(sed -n '/"identity-registry"/,/}/s/.*"contract_id": "\(C[A-Z0-9]*\)".*/\1/p' \
     deployments/testnet.json | head -1)
@@ -82,7 +89,11 @@ resolve() {
   esac
 }
 
-VERIFIER=$(stellar keys address kyc-fecolsure)
+VERIFIER=$(stellar keys address "$verifier_key")
+if [ "$(stellar contract invoke --id "$contract_id" --source-account "$verifier_key" --network "$NETWORK"       --send=no -- is_verifier --addr "$VERIFIER" 2>/dev/null)" != "true" ]; then
+  echo "Aviso: $verifier_key no es verificador en $contract_id." >&2
+  echo "Las opciones 3, 4 y 5 seran rechazadas. Usa --verifier con la llave del verificador de esa instancia." >&2
+fi
 
 while true; do
   cat <<MENU
@@ -127,17 +138,17 @@ MENU
     3 | 4 | 5)
       fn=$([ "$op" = 3 ] && echo verify || { [ "$op" = 4 ] && echo reject || echo revoke; })
       name=$(ask "Nombre corto de la cuenta o direccion G...")
-      invoke_loud kyc-fecolsure "$fn" --verifier "$VERIFIER" --addr "$(resolve "$name")"
+      invoke_loud "$verifier_key" "$fn" --verifier "$VERIFIER" --addr "$(resolve "$name")"
       ;;
     6)
       name=$(ask "Nombre corto de la cuenta o direccion G...")
       addr=$(resolve "$name")
-      echo "  Como donante (Donor):      $(invoke kyc-fecolsure is_verified --addr "$addr" --kind Donor)"
-      echo "  Como organizacion (Org):   $(invoke kyc-fecolsure is_verified --addr "$addr" --kind Org)"
+      echo "  Como donante (Donor):      $(invoke "$verifier_key" is_verified --addr "$addr" --kind Donor)"
+      echo "  Como organizacion (Org):   $(invoke "$verifier_key" is_verified --addr "$addr" --kind Org)"
       ;;
     7)
       name=$(ask "Nombre corto de la cuenta o direccion G...")
-      echo "  $(invoke kyc-fecolsure get_record --addr "$(resolve "$name")")"
+      echo "  $(invoke "$verifier_key" get_record --addr "$(resolve "$name")")"
       ;;
     8)
       name=$(ask "Nombre corto de la cuenta a aprobar")
