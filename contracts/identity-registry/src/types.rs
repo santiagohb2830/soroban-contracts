@@ -1,4 +1,4 @@
-use soroban_sdk::{contracttype, Address, BytesN};
+use soroban_sdk::{contracterror, contracttype, Address, BytesN};
 
 /// Who the identity belongs to.
 ///
@@ -36,4 +36,26 @@ pub struct Record {
     pub verifier: Option<Address>,
     /// Ledger sequence of the last change.
     pub updated_ledger: u32,
+}
+
+#[contracterror]
+#[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
+#[repr(u32)]
+pub enum Error {
+    /// The caller is not the admin.
+    Unauthorized = 1,
+    /// The caller is not an appointed verifier.
+    NotVerifier = 2,
+    /// The address has no record.
+    NotFound = 3,
+    /// The address already has a pending or verified record.
+    AlreadySubmitted = 4,
+    /// The record is not in a status that allows this change.
+    InvalidStatus = 5,
+    /// A verifier cannot change its own record.
+    SelfVerification = 6,
+    /// `init` was already called.
+    AlreadyInitialized = 7,
+    /// `init` has not been called yet.
+    NotInitialized = 8,
 }
