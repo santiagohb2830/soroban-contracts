@@ -399,11 +399,12 @@ $("connect").onclick = async (e) => {
     return fail(e.target.closest(".card"), "Necesitas la wallet Rabet 🙈", "Instala Rabet y recarga la página");
   }
   try {
-    const { publicKey } = await window.rabet.connect();
-    game.account = publicKey; save();
+    const res = await window.rabet.connect();
+    if (!res || !res.publicKey) throw res || new Error("Rabet no devolvió una cuenta");
+    game.account = res.publicKey; save();
     complete(1, "¡Conectado! Ahora dime quién eres");
   } catch (err) {
-    fail(e.target.closest(".card"), "Rabet no aceptó la conexión", String(err.message || err));
+    fail(e.target.closest(".card"), "Rabet no aceptó la conexión", rabetHint(errText(err)));
   }
 };
 
@@ -453,16 +454,33 @@ $("toSign").onclick = (e) => {
 const ERRORS = { 1: "No autorizado", 2: "No es verificador", 3: "No encontrado",
   4: "Esta cuenta ya tiene un registro pendiente o verificado", 5: "Ese cambio de estado no se permite",
   6: "Un verificador no puede verificarse a sí mismo" };
+// Rabet rejects with plain objects ({ error: "..." }), not Error instances.
+function errText(e) {
+  if (!e) return "Error desconocido";
+  if (typeof e === "string") return e;
+  const t = e.message || e.error || e.reason || e.detail;
+  if (t) return typeof t === "string" ? t : errText(t);
+  try { return JSON.stringify(e); } catch { return String(e); }
+}
+function rabetHint(t) {
+  if (/lock/i.test(t)) return "Rabet está bloqueada: ábrela, escribe tu contraseña y vuelve a intentar.";
+  if (/reject|denied|cancel/i.test(t)) return "Cancelaste la solicitud en Rabet. Vuelve a intentar y acepta.";
+  if (/network|passphrase|testnet/i.test(t)) return "Cambia Rabet a Testnet y vuelve a intentar.";
+  if (/account|not found|404/i.test(t)) return "Tu cuenta no tiene fondos en Testnet: fondéala con Friendbot.";
+  return t;
+}
 function explain(e) {
-  const text = String(e && (e.message || e)); const m = text.match(/Error\(Contract, #(\d+)\)/);
-  return m ? ERRORS[m[1]] || "Error " + m[1] : text;
+  const text = errText(e); const m = text.match(/Error\(Contract, #(\d+)\)/);
+  return m ? ERRORS[m[1]] || "Error " + m[1] : rabetHint(text);
 }
 async function invoke(method, ...args) {
   const source = await server.getAccount(game.account);
   const tx = new S.TransactionBuilder(source, { fee: S.BASE_FEE, networkPassphrase: PASSPHRASE })
     .addOperation(new S.Contract(CONTRACT_ID).call(method, ...args)).setTimeout(120).build();
   const prepared = await server.prepareTransaction(tx);
-  const { xdr } = await window.rabet.sign(prepared.toXDR(), "testnet");
+  const signedRes = await window.rabet.sign(prepared.toXDR(), "testnet");
+  if (!signedRes || !signedRes.xdr) throw signedRes || new Error("Rabet no devolvió la firma");
+  const { xdr } = signedRes;
   const sent = await server.sendTransaction(S.TransactionBuilder.fromXDR(xdr, PASSPHRASE));
   if (sent.status === "ERROR") throw new Error("La red rechazó la transacción");
   for (let i = 0; i < 30; i++) {
