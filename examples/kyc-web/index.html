@@ -120,6 +120,12 @@
   .mono { font-family: ui-monospace, Consolas, monospace; font-size: 13px; word-break: break-all; }
   .note { font-size: 13px; color: var(--muted); font-weight: 600; margin-top: 10px; }
   .note a, .warn a { color: var(--link); }
+  .help { background: var(--bg); border: 2px solid var(--line); border-radius: 16px; padding: 14px; margin-top: 12px; }
+  .help h3 { margin: 0 0 8px; font-size: 16px; font-weight: 900; }
+  .help ol { margin: 0 0 12px; padding-left: 20px; font-weight: 700; font-size: 14px; }
+  .help li { margin-bottom: 6px; }
+  .help li span { color: var(--muted); font-weight: 600; }
+  .help .why { font-size: 12px; color: var(--muted); margin-top: 8px; font-weight: 600; word-break: break-word; }
   .warn { color: var(--red); font-weight: 800; font-size: 14px; margin-top: 10px; }
 
   .seal { display: none; margin: 4px auto 12px; width: 150px; height: 150px; border-radius: 50%; place-items: center; text-align: center;
@@ -209,8 +215,24 @@
         <div class="body-c">
           <p>Tu wallet es tu firma: nadie puede registrarse en tu nombre.</p>
           <button class="btn" id="connect">Conectar Rabet</button>
-          <div class="warn" id="noRabet" hidden>No encontramos Rabet en este navegador.
-            <a href="https://rabet.io" target="_blank" rel="noopener">Instálala aquí</a>, crea una cuenta en Testnet y recarga.</div>
+          <div class="help" id="noRabet" hidden>
+            <h3>Primero instala Rabet (2 minutos)</h3>
+            <ol>
+              <li><a href="https://rabet.io" target="_blank" rel="noopener">Instala la extensión Rabet</a> <span>en Chrome o Brave.</span></li>
+              <li>Recarga esta página.</li>
+            </ol>
+          </div>
+          <div class="help" id="rabetHelp" hidden>
+            <h3>¿Primera vez con Rabet? Así se configura</h3>
+            <ol>
+              <li>Abre Rabet desde el ícono 🧩 de extensiones, arriba a la derecha del navegador.</li>
+              <li>Elige <b>Create new wallet</b>, ponle una contraseña <span>y guarda la frase secreta en un lugar seguro.</span></li>
+              <li>En Rabet, cambia la red a <b>Testnet</b> <span>(la red de prueba: el dinero no es real).</span></li>
+              <li>Vuelve aquí y presiona el botón. <span>Rabet abrirá una ventanita: dale <b>Connect</b>.</span></li>
+            </ol>
+            <button class="btn" id="retryConnect">Ya lo hice, conectar</button>
+            <div class="why" id="rabetWhy"></div>
+          </div>
           <div class="note mono" id="account"></div>
         </div></div>
     </li>
@@ -393,20 +415,44 @@ function fail(card, line, detail) {
 // ---- step 1: wallet ----
 const RABET_URL = "https://rabet.io";
 window.addEventListener("load", () => setTimeout(() => { if (!window.rabet) $("noRabet").hidden = false; }, 1000));
+// Friendbot gives free test XLM: new users never need to know it exists.
+async function ensureFunded(addr) {
+  try { await server.getAccount(addr); return; } catch {}
+  mood("thinking", "Te estoy cargando dinero de prueba… 💸");
+  const r = await fetch("https://friendbot.stellar.org/?addr=" + encodeURIComponent(addr));
+  if (!r.ok) {
+    try { await server.getAccount(addr); return; } catch {}
+    throw new Error("No pudimos cargar dinero de prueba a tu cuenta. Intenta de nuevo en un momento.");
+  }
+  tru.classList.remove("thinking");
+}
+
 $("connect").onclick = async (e) => {
+  const card = e.target.closest(".card");
   if (!window.rabet) {
     $("noRabet").hidden = false; window.open(RABET_URL, "_blank", "noopener");
-    return fail(e.target.closest(".card"), "Necesitas la wallet Rabet 🙈", "Instala Rabet y recarga la página");
+    return fail(card, "Necesitas la wallet Rabet 🙈", "Instala Rabet y recarga la página");
   }
+  let res;
   try {
-    const res = await window.rabet.connect();
+    res = await window.rabet.connect();
     if (!res || !res.publicKey) throw res || new Error("Rabet no devolvió una cuenta");
-    game.account = res.publicKey; save();
-    complete(1, "¡Conectado! Ahora dime quién eres");
   } catch (err) {
-    fail(e.target.closest(".card"), "Rabet no aceptó la conexión", rabetHint(errText(err)));
+    $("rabetHelp").hidden = false;
+    $("rabetWhy").textContent = "Detalle de Rabet: " + errText(err);
+    $("rabetHelp").scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
+    return fail(card, "Falta configurar Rabet. Te explico abajo 👇", "Sigue los 4 pasos y vuelve a conectar");
   }
+  $("rabetHelp").hidden = true;
+  game.account = res.publicKey; save();
+  try {
+    await ensureFunded(game.account);
+  } catch (err) {
+    return fail(card, "Tu cuenta está lista, pero sin dinero de prueba", errText(err));
+  }
+  complete(1, "¡Conectado! Ahora dime quién eres");
 };
+$("retryConnect").onclick = () => $("connect").click();
 
 // ---- step 2: who ----
 document.querySelectorAll(".choice").forEach((c) => (c.onclick = () => {
@@ -466,7 +512,6 @@ function rabetHint(t) {
   if (/lock/i.test(t)) return "Rabet está bloqueada: ábrela, escribe tu contraseña y vuelve a intentar.";
   if (/reject|denied|cancel/i.test(t)) return "Cancelaste la solicitud en Rabet. Vuelve a intentar y acepta.";
   if (/network|passphrase|testnet/i.test(t)) return "Cambia Rabet a Testnet y vuelve a intentar.";
-  if (/account|not found|404/i.test(t)) return "Tu cuenta no tiene fondos en Testnet: fondéala con Friendbot.";
   return t;
 }
 function explain(e) {
