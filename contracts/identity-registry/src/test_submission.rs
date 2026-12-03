@@ -77,21 +77,31 @@ fn an_organisation_submits_kyb_and_is_pending() {
 fn a_pending_or_verified_address_cannot_submit_again() {
     let ctx = setup();
     let donor = Address::generate(&ctx.env);
+    let org = Address::generate(&ctx.env);
     ctx.client.submit_kyc(&donor, &hash(&ctx.env, 1));
+    ctx.client.submit_kyb(&org, &hash(&ctx.env, 2));
+    let pending_org = ctx.client.get_record(&org);
     assert_eq!(
         ctx.client.try_submit_kyc(&donor, &hash(&ctx.env, 9)),
         Err(Ok(Error::AlreadySubmitted))
     );
+    assert_eq!(
+        ctx.client.try_submit_kyb(&org, &hash(&ctx.env, 9)),
+        Err(Ok(Error::AlreadySubmitted))
+    );
+    assert_eq!(ctx.client.get_record(&org), pending_org);
 
     ctx.client.verify(&ctx.verifier, &donor);
+    let verified_donor = ctx.client.get_record(&donor);
+    assert_eq!(
+        ctx.client.try_submit_kyc(&donor, &hash(&ctx.env, 9)),
+        Err(Ok(Error::AlreadySubmitted))
+    );
     assert_eq!(
         ctx.client.try_submit_kyb(&donor, &hash(&ctx.env, 9)),
         Err(Ok(Error::AlreadySubmitted))
     );
-    assert_eq!(
-        ctx.client.get_record(&donor).unwrap().data_hash,
-        hash(&ctx.env, 1)
-    );
+    assert_eq!(ctx.client.get_record(&donor), verified_donor);
 }
 
 #[test]
