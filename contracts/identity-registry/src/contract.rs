@@ -1,5 +1,6 @@
 use soroban_sdk::{contract, contractimpl, contractmeta, Address, Env};
 
+use crate::events::VerifierAdded;
 use crate::storage;
 use crate::types::Error;
 
@@ -34,7 +35,11 @@ impl IdentityRegistry {
     /// associations. Signed by the admin.
     pub fn add_verifier(env: Env, verifier: Address) -> Result<(), Error> {
         require_admin(&env)?;
+        let already_added = storage::is_verifier(&env, &verifier);
         storage::set_verifier(&env, &verifier);
+        if !already_added {
+            VerifierAdded { verifier }.publish(&env);
+        }
         Ok(())
     }
 

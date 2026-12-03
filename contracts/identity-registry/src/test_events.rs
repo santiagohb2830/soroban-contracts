@@ -6,6 +6,7 @@ use crate::events::{
     IdentityRevoked,
     IdentitySubmitted,
     IdentityVerified,
+    VerifierAdded,
 };
 use crate::{Error, IdentityRegistry, IdentityRegistryClient, Kind};
 
@@ -174,6 +175,32 @@ fn revocation_emits_identity_kind_and_verifier() {
         ctx.client.try_revoke(&ctx.verifier, &org),
         Err(Ok(Error::InvalidStatus))
     );
+    assert!(ctx
+        .env
+        .events()
+        .all()
+        .filter_by_contract(&ctx.client.address)
+        .events()
+        .is_empty());
+}
+
+#[test]
+fn adding_a_verifier_emits_an_event_only_when_membership_changes() {
+    let ctx = setup();
+
+    ctx.client.add_verifier(&ctx.verifier);
+    assert_eq!(
+        ctx.env
+            .events()
+            .all()
+            .filter_by_contract(&ctx.client.address),
+        [VerifierAdded {
+            verifier: ctx.verifier.clone(),
+        }
+        .to_xdr(&ctx.env, &ctx.client.address)]
+    );
+
+    ctx.client.add_verifier(&ctx.verifier);
     assert!(ctx
         .env
         .events()

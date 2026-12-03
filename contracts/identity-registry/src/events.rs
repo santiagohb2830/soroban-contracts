@@ -35,3 +35,9 @@ pub struct IdentityRevoked {
     pub kind: Kind,
     pub verifier: Address,
 }
+
+#[contractevent]
+pub struct VerifierAdded {
+    #[topic]
+    pub verifier: Address,
+}
