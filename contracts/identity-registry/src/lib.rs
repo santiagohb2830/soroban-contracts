@@ -17,6 +17,9 @@ mod contract;
 mod storage;
 mod types;
 
+#[cfg(test)]
+mod test;
+
 pub use contract::{IdentityRegistry, IdentityRegistryClient};
 pub use storage::DataKey;
 pub use types::{Error, Kind, Record, Status};
