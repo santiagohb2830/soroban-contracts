@@ -1,0 +1,22 @@
+[package]
+name = "verified-donations"
+description = "Testnet demo treasury for Stellar donations gated by KYC and KYB."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+truway-common = { workspace = true }
+
+[dev-dependencies]
+identity-registry = { path = "../identity-registry" }
+soroban-sdk = { workspace = true, features = ["testutils"] }
