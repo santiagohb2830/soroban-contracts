@@ -63,7 +63,7 @@ struct Ctx {
 fn setup() -> Ctx {
     let env = Env::default();
     env.mock_all_auths();
-    let registry_id = env.register(IdentityRegistry, ());
+    let registry_id = env.register(IdentityRegistry, (Address::generate(&env),));
     let registry = IdentityRegistryClient::new(&env, &registry_id);
     let gate_id = env.register(DonationGate, (registry_id.clone(),));
     let gate = DonationGateClient::new(&env, &gate_id);

@@ -26,7 +26,7 @@ if [ -z "$contract_id" ]; then
     deployments/testnet.json | head -1)
 fi
 if [ -z "$contract_id" ]; then
-  echo "No identity-registry in deployments/testnet.json: run scripts/demo-kyc.sh first." >&2
+  echo "No identity-registry in deployments/testnet.json: pass --contract or explicitly record a deployment with scripts/demo-kyc.sh --record-deployment." >&2
   exit 1
 fi
 

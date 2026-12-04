@@ -16,9 +16,8 @@ struct Ctx {
 fn setup() -> Ctx {
     let env = Env::default();
     env.mock_all_auths();
-    let contract_id = env.register(IdentityRegistry, ());
+    let contract_id = env.register(IdentityRegistry, (Address::generate(&env),));
     let client = IdentityRegistryClient::new(&env, &contract_id);
-    client.init(&Address::generate(&env));
     let verifier = Address::generate(&env);
     Ctx {
         env,

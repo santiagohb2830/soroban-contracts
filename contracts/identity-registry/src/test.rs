@@ -1,8 +1,8 @@
 extern crate std;
 
-use crate::{Error, IdentityRegistry, IdentityRegistryClient};
+use crate::{IdentityRegistry, IdentityRegistryClient};
 use soroban_sdk::testutils::Address as _;
-use soroban_sdk::{Address, Env};
+use soroban_sdk::{Address, Env, IntoVal, Symbol, Val};
 
 struct Ctx {
     env: Env,
@@ -14,21 +14,24 @@ fn setup() -> Ctx {
     let env = Env::default();
     env.mock_all_auths();
     let admin = Address::generate(&env);
-    let contract_id = env.register(IdentityRegistry, ());
+    let contract_id = env.register(IdentityRegistry, (admin.clone(),));
     let client = IdentityRegistryClient::new(&env, &contract_id);
-    client.init(&admin);
     Ctx { env, client, admin }
 }
 
 #[test]
-fn init_cannot_run_twice() {
+fn the_deployed_admin_cannot_be_replaced_via_init() {
     let ctx = setup();
     let other = Address::generate(&ctx.env);
-    assert_eq!(
-        ctx.client.try_init(&other),
-        Err(Ok(Error::AlreadyInitialized))
-    );
-    let _ = &ctx.admin;
+    assert!(ctx
+        .env
+        .try_invoke_contract::<Val, soroban_sdk::Error>(
+            &ctx.client.address,
+            &Symbol::new(&ctx.env, "init"),
+            (other,).into_val(&ctx.env),
+        )
+        .is_err());
+    assert_eq!(ctx.client.admin(), ctx.admin);
 }
 
 #[test]
@@ -50,26 +53,13 @@ fn admin_adds_and_removes_a_verifier() {
 #[test]
 fn verifier_changes_need_the_admin_signature() {
     let env = Env::default();
+    env.mock_all_auths();
     let admin = Address::generate(&env);
-    let contract_id = env.register(IdentityRegistry, ());
+    let contract_id = env.register(IdentityRegistry, (admin.clone(),));
     let client = IdentityRegistryClient::new(&env, &contract_id);
-    client.init(&admin);
     let intruder = Address::generate(&env);
-    // No signature mocked: the admin did not sign.
+    env.set_auths(&[]);
     assert!(client.try_add_verifier(&intruder).is_err());
     assert!(!client.is_verifier(&intruder));
-}
-
-#[test]
-fn verifier_changes_need_init() {
-    let env = Env::default();
-    env.mock_all_auths();
-    let contract_id = env.register(IdentityRegistry, ());
-    let client = IdentityRegistryClient::new(&env, &contract_id);
-    let verifier = Address::generate(&env);
-    assert_eq!(
-        client.try_add_verifier(&verifier),
-        Err(Ok(Error::NotInitialized))
-    );
-    assert_eq!(client.try_admin(), Err(Ok(Error::NotInitialized)));
+    assert_eq!(client.admin(), admin);
 }

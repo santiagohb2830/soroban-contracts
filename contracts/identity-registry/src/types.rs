@@ -54,8 +54,8 @@ pub enum Error {
     InvalidStatus = 5,
     /// A verifier cannot change its own record.
     SelfVerification = 6,
-    /// `init` was already called.
+    /// Reserved for legacy deployments where initialization was a separate call.
     AlreadyInitialized = 7,
-    /// `init` has not been called yet.
+    /// The administrator entry is missing.
     NotInitialized = 8,
 }

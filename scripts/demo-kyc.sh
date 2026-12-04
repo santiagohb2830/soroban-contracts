@@ -2,13 +2,13 @@
 # End-to-end KYC/KYB demo of identity-registry on Stellar testnet.
 #
 # Usage:
-#   scripts/demo-kyc.sh [--contract <C...>] [--skip-build]
+#   scripts/demo-kyc.sh [--contract <C...>] [--skip-build] [--record-deployment]
 #
 # Steps:
 #   1. Creates (or reuses) four CLI identities funded with Friendbot:
 #      kyc-admin, kyc-fecolsure (verifier), kyc-donor and kyc-org.
 #   2. Builds and deploys identity-registry (unless --contract is given).
-#   3. init, add_verifier, submit_kyb (organisation), submit_kyc (donor),
+#   3. add_verifier, submit_kyb (organisation), submit_kyc (donor),
 #      verify both, reads is_verified / get_record, then revokes the
 #      organisation and shows that it is no longer verified.
 #
@@ -21,9 +21,11 @@ cd "$(dirname "$0")/.."
 NETWORK=testnet
 contract_id=""
 skip_build=false
+record_deployment=false
 while [ $# -gt 0 ]; do
   case "$1" in
     --contract) contract_id="$2"; shift 2 ;;
+    --record-deployment) record_deployment=true; shift ;;
     --skip-build) skip_build=true; shift ;;
     *) sed -n '2,16p' "$0" >&2; exit 1 ;;
   esac
@@ -101,6 +103,11 @@ PY
   echo "  registrado en deployments/testnet.json (revisar y hacer commit)"
 }
 
+if [ "$record_deployment" = true ] && [ -n "$contract_id" ]; then
+  echo "--record-deployment requiere un despliegue nuevo" >&2
+  exit 1
+fi
+
 step "1. Identidades en testnet (fondeadas con Friendbot)"
 ADMIN=$(identity kyc-admin)
 VERIFIER=$(identity kyc-fecolsure)
@@ -116,12 +123,10 @@ if [ -z "$contract_id" ]; then
   fi
   wasm=target/wasm32v1-none/release/identity_registry.wasm
   contract_id=$(stellar contract deploy --wasm "$wasm" \
-    --source-account kyc-admin --network "$NETWORK")
+    --source-account kyc-admin --network "$NETWORK" -- --admin "$ADMIN")
   echo "  contract_id $contract_id"
-  record_deployment "$wasm"
 
-  step "3. init y add_verifier (Fecolsure)"
-  invoke kyc-admin init --admin "$ADMIN"
+  step "3. Nombrar a Fecolsure como verificador"
   invoke kyc-admin add_verifier --verifier "$VERIFIER"
 else
   step "2-3. Usando el contrato existente $contract_id"
@@ -159,6 +164,10 @@ step "8. La organizacion deja de cumplir: Fecolsure revoca su sello"
 invoke kyc-fecolsure revoke --verifier "$VERIFIER" --addr "$ORG"
 printf '  organizacion verificada (Org): %s
 '   "$(invoke kyc-admin is_verified --addr "$ORG" --kind Org 2>/dev/null)"
+
+if [ "$record_deployment" = true ]; then
+  record_deployment "$wasm"
+fi
 
 step "Listo"
 echo "  contract_id $contract_id"

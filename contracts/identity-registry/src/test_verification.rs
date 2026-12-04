@@ -1,7 +1,7 @@
 //! Tests for the verifier decisions (#7) and the queries (#8).
 //!
 //! State is seeded straight into storage, so these tests do not depend on
-//! `init`, `add_verifier` or `submit_*` and keep passing while those evolve.
+//! `add_verifier` or `submit_*` and keep passing while those evolve.
 extern crate std;
 
 use crate::storage;
@@ -18,7 +18,7 @@ struct Ctx {
 fn setup() -> Ctx {
     let env = Env::default();
     env.mock_all_auths();
-    let contract_id = env.register(IdentityRegistry, ());
+    let contract_id = env.register(IdentityRegistry, (Address::generate(&env),));
     let client = IdentityRegistryClient::new(&env, &contract_id);
     let verifier = Address::generate(&env);
     env.as_contract(&contract_id, || storage::set_verifier(&env, &verifier));
@@ -177,7 +177,9 @@ fn deciding_on_an_unknown_address_fails() {
 #[test]
 fn the_verifier_must_sign() {
     let env = Env::default();
-    let contract_id = env.register(IdentityRegistry, ());
+    env.mock_all_auths();
+    let contract_id = env.register(IdentityRegistry, (Address::generate(&env),));
+    env.set_auths(&[]);
     let client = IdentityRegistryClient::new(&env, &contract_id);
     let verifier = Address::generate(&env);
     env.as_contract(&contract_id, || storage::set_verifier(&env, &verifier));

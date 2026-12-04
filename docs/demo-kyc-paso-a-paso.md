@@ -115,7 +115,7 @@ stellar contract build --package identity-registry
 ### 2.3 Desplegar
 
 ```bash
-stellar contract deploy --wasm target/wasm32v1-none/release/identity_registry.wasm --source-account kyc-admin --network testnet
+stellar contract deploy --wasm target/wasm32v1-none/release/identity_registry.wasm --source-account kyc-admin --network testnet -- --admin "$(stellar keys address kyc-admin)"
 ```
 
 ✅ Imprime la dirección del contrato, que empieza por `C...`. Cópiala.
@@ -130,11 +130,9 @@ export ID=TU_CONTRATO_C U=TU_DIRECCION_G A=$(stellar keys address kyc-admin) V=$
 
 Las variables viven mientras no cierres esa terminal. Si abres otra, vuelve a correr esta línea.
 
-### 2.5 Inicializar y nombrar al verificador
+### 2.5 Nombrar al verificador
 
-```bash
-stellar contract invoke --id $ID --source-account kyc-admin --network testnet -- init --admin $A
-```
+El despliegue anterior ya guardó el administrador mediante el constructor.
 
 ```bash
 stellar contract invoke --id $ID --source-account kyc-admin --network testnet -- add_verifier --verifier $V
@@ -382,8 +380,8 @@ Cualquier otra combinación falla con `#5`.
 | `#4` | `AlreadySubmitted` | Ya hay un registro pendiente o verificado |
 | `#5` | `InvalidStatus` | Transición no permitida |
 | `#6` | `SelfVerification` | Un verificador decide sobre sí mismo |
-| `#7` | `AlreadyInitialized` | `init` llamado dos veces |
-| `#8` | `NotInitialized` | Llamada antes de `init` |
+| `#7` | `AlreadyInitialized` | Reservado para despliegues con `init` |
+| `#8` | `NotInitialized` | Falta la entrada del administrador |
 
 ### Problemas comunes
 

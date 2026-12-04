@@ -14,11 +14,9 @@ struct Ctx {
 fn setup() -> Ctx {
     let env = Env::default();
     env.mock_all_auths();
-    let contract_id = env.register(IdentityRegistry, ());
+    let contract_id = env.register(IdentityRegistry, (Address::generate(&env),));
     let client = IdentityRegistryClient::new(&env, &contract_id);
-    let admin = Address::generate(&env);
     let verifier = Address::generate(&env);
-    client.init(&admin);
     client.add_verifier(&verifier);
     Ctx {
         env,
@@ -34,7 +32,9 @@ fn hash(env: &Env, n: u8) -> BytesN<32> {
 #[test]
 fn a_donor_submits_kyc_and_is_pending() {
     let env = Env::default();
-    let contract_id = env.register(IdentityRegistry, ());
+    env.mock_all_auths();
+    let contract_id = env.register(IdentityRegistry, (Address::generate(&env),));
+    env.set_auths(&[]);
     let client = IdentityRegistryClient::new(&env, &contract_id);
     let donor = Address::generate(&env);
     let data_hash = hash(&env, 1);
@@ -194,7 +194,9 @@ fn a_revoked_address_can_submit_again() {
 #[test]
 fn only_the_owner_can_submit() {
     let env = Env::default();
-    let contract_id = env.register(IdentityRegistry, ());
+    env.mock_all_auths();
+    let contract_id = env.register(IdentityRegistry, (Address::generate(&env),));
+    env.set_auths(&[]);
     let client = IdentityRegistryClient::new(&env, &contract_id);
     let donor = Address::generate(&env);
     let org = Address::generate(&env);

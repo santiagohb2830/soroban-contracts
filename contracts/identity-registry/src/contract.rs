@@ -22,13 +22,10 @@ pub struct IdentityRegistry;
 
 #[contractimpl]
 impl IdentityRegistry {
-    /// Sets the admin, who appoints and removes verifiers. Callable once.
-    pub fn init(env: Env, admin: Address) -> Result<(), Error> {
-        if storage::admin(&env).is_some() {
-            return Err(Error::AlreadyInitialized);
-        }
+    /// Sets the consenting administrator atomically during deployment.
+    pub fn __constructor(env: Env, admin: Address) {
+        admin.require_auth();
         storage::set_admin(&env, &admin);
-        Ok(())
     }
 
     /// Appoints a verifier, for example a federation that audits its member
@@ -43,7 +40,7 @@ impl IdentityRegistry {
         Ok(())
     }
 
-    /// The admin, or `NotInitialized` before `init`.
+    /// The administrator set during deployment.
     pub fn admin(env: Env) -> Result<Address, Error> {
         storage::admin(&env).ok_or(Error::NotInitialized)
     }
