@@ -25,6 +25,7 @@ and anyone can rebuild a budget execution report or a general ledger from the ev
 |---|---|---|---|
 | `budget-treasury` | Active, testnet | Reference implementation of Proof of Spend: budget lines per funder, expenses and payments with two signers and a supporting document | [README](contracts/budget-treasury/README.md) |
 | `identity-registry` | Prototype, testnet | KYC of donors and KYB of organisations: the address submits the hash of its SEP-12 data and an appointed verifier approves it; other contracts ask `is_verified` | [README](contracts/identity-registry/README.md), [KYC and KYB](docs/kyc-kyb.md) |
+| `verified-donations` | Demo, testnet | Transfers tokens to a verified organisation once the donor is also verified | [Testnet demo](docs/demo-competitiva-testnet.md) |
 | `fund-tracker` | Legacy | Budget allocated to each project, attested by the platform | [README](contracts/fund-tracker/README.md) |
 | `expense-anchor` | Legacy | Expenses anchored by the platform with the hash of their receipt | [README](contracts/expense-anchor/README.md) |
 | `sbt-badge` | Legacy | Non-transferable reputation badges | [README](contracts/sbt-badge/README.md) |
@@ -54,6 +55,11 @@ member. Details in [`docs/architecture.md`](docs/architecture.md).
 > **On testnet today**, while per-person signing is being built, the members of the demo instance
 > are demo signers whose keys the platform holds ([ADR 0003](docs/adr/0003-members-sign-proof-of-spend.md),
 > point 4). They are labelled as such in the app and are never used on mainnet.
+
+## Run the KYC/KYB demo
+
+The [Testnet demo guide](docs/demo-competitiva-testnet.md) covers preflight, SEP-10/SEP-12
+and a token donation gated by both identities.
 
 ## Verify a record
 

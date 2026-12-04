@@ -2,10 +2,9 @@ import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { setTimeout as delay } from "node:timers/promises";
 import { PGlite } from "@electric-sql/pglite";
 import {
-  Address, BASE_FEE, Contract, Keypair, Networks, Operation, Transaction,
+  Address, Contract, Keypair, Operation, Transaction,
   TransactionBuilder, nativeToScVal, rpc, scValToNative,
 } from "@stellar/stellar-sdk";
 import { createApp } from "../src/app.ts";
@@ -13,72 +12,71 @@ import { loadConfig } from "../src/config.ts";
 import { stellarReaders } from "../src/stellar-registry.ts";
 import { Store } from "../src/store.ts";
 
-type StellarOperation = Parameters<TransactionBuilder["addOperation"]>[0];
+import { build, chain, checkTestnet, fund, network, read, requireTestnetOptIn, send, toAddress, toKind } from "./testnet-helpers.ts";
 
-if (process.env.RUN_TESTNET_E2E !== "1") {
-  throw new Error("Set RUN_TESTNET_E2E=1 to fund temporary accounts and send transactions on testnet");
-}
+requireTestnetOptIn();
 
 const sourceId = "CCH3E7DYLWERETQ27VDT32ADJVGM7TWHWZOSQCOF3NDFZQLHTH57CEX4";
-const wasmHash = "d7080c2349c1488d02c9fc3db934283c3043dd34f1cdc64653469305458a1392";
-const network = Networks.TESTNET;
-const chain = new rpc.Server("https://soroban-testnet.stellar.org", { timeout: 12_000 });
+const legacyWasmHash = "d7080c2349c1488d02c9fc3db934283c3043dd34f1cdc64653469305458a1392";
+const registryWasmPath = process.env.REGISTRY_WASM;
 const samples = JSON.parse(await readFile(new URL("../fixtures/synthetic.json", import.meta.url), "utf8")) as {
   donor: Record<string, string>[]; organization: Record<string, string>[];
 };
-const toAddress = (account: Keypair) => Address.fromString(account.publicKey()).toScVal();
-const toKind = (name: string) => nativeToScVal([nativeToScVal(name, { type: "symbol" })]);
 const admin = Keypair.random();
 const verifier = Keypair.random();
 const donor = Keypair.random();
 const organization = Keypair.random();
 
-async function fund(key: Keypair) {
-  const address = key.publicKey();
-  const response = await fetch(`https://friendbot.stellar.org/?addr=${address}`, { signal: AbortSignal.timeout(20_000) });
-  if (!response.ok) throw new Error(`Friendbot returned HTTP ${response.status}`);
-  await response.arrayBuffer();
-}
-
-async function build(signer: Keypair, op: StellarOperation) {
-  return new TransactionBuilder(await chain.getAccount(signer.publicKey()), { fee: BASE_FEE, networkPassphrase: network })
-    .addOperation(op).setTimeout(90).build();
-}
-
-async function send(label: string, signer: Keypair, op: StellarOperation) {
-  const tx = await chain.prepareTransaction(await build(signer, op));
-  tx.sign(signer);
-  let sent = await chain.sendTransaction(tx);
-  for (let attempt = 0; sent.status === "TRY_AGAIN_LATER" && attempt < 2; attempt++) {
-    await delay(1_000);
-    sent = await chain.sendTransaction(tx);
-  }
-  if (sent.status !== "PENDING" && sent.status !== "DUPLICATE") {
-    throw new Error(`${label}: Stellar RPC rejected submission (${sent.status})`);
-  }
-  const result = await chain.pollTransaction(sent.hash, { attempts: 25 });
-  if (result.status !== rpc.Api.GetTransactionStatus.SUCCESS) {
-    throw new Error(`${label}: transaction ${sent.hash} ended in ${result.status}`);
-  }
-  console.log(`${label}: ${sent.hash}`);
-  return { hash: sent.hash, ledger: result.ledger, returnValue: result.returnValue };
-}
-
-const wasm = await chain.getContractWasmByContractId(sourceId);
-assert.equal(createHash("sha256").update(wasm).digest("hex"), wasmHash, "Shared WASM changed, review its manifest");
+const wasm = registryWasmPath ? await readFile(registryWasmPath) : await chain.getContractWasmByContractId(sourceId);
+const wasmHash = createHash("sha256").update(wasm).digest("hex");
+if (!registryWasmPath) assert.equal(wasmHash, legacyWasmHash, "Shared WASM changed, review its manifest");
+await checkTestnet();
 await Promise.all([admin, verifier, donor, organization].map(fund));
 console.log("Four temporary testnet accounts funded with Friendbot");
+
+const uploaded = registryWasmPath
+  ? await send("upload registry WASM", admin, Operation.uploadContractWasm({ wasm }))
+  : undefined;
+async function assertMissingSignature(signer: Keypair, op: Parameters<typeof build>[1]) {
+  const tx = await build(signer, op);
+  // A different constructor signer can require non-root authorization.
+  const recorded = await chain.simulateTransaction(tx, undefined, "record_allow_nonroot");
+  assert.ok(rpc.Api.isSimulationSuccess(recorded),
+    rpc.Api.isSimulationError(recorded) ? recorded.error : "Expected an authorization recording");
+  const prepared = rpc.assembleTransaction(tx, recorded).build();
+  const denied = await chain.simulateTransaction(prepared, undefined, "enforce");
+  assert.ok(rpc.Api.isSimulationError(denied), "Expected unsigned authorization to fail");
+  const errors = denied.events.flatMap((entry) => entry.event.body.v0.topics)
+    .filter((value) => value.type === "scvError");
+  assert.ok(/Error\(Auth,/.test(denied.error) ||
+    errors.some((value) => value.error.type === "sceAuth"), denied.error);
+}
+
+if (registryWasmPath) {
+  await assertMissingSignature(donor, Operation.createCustomContract({
+    address: Address.fromString(donor.publicKey()),
+    wasmHash: Buffer.from(wasmHash, "hex"),
+    constructorArgs: [toAddress(admin)],
+  }));
+  console.log("Enforced authorization rejected deployment without the nominated administrator's signature");
+}
 
 const deployment = await send("deploy isolated registry", admin, Operation.createCustomContract({
   address: Address.fromString(admin.publicKey()),
   wasmHash: Buffer.from(wasmHash, "hex"),
+  constructorArgs: registryWasmPath ? [toAddress(admin)] : undefined,
 }));
 assert.ok(deployment.returnValue, "Deployment returned no contract address");
 const contractId = scValToNative(deployment.returnValue);
 assert.equal(typeof contractId, "string");
 assert.notEqual(contractId, sourceId);
 const contract = new Contract(contractId);
-const initialized = await send("init", admin, contract.call("init", toAddress(admin)));
+const initialized = registryWasmPath ? undefined : await send("init", admin, contract.call("init", toAddress(admin)));
+
+assert.equal(await read(donor, contract.call("admin")), admin.publicKey());
+await assertMissingSignature(donor, contract.call("add_verifier", toAddress(donor)));
+assert.equal(await read(donor, contract.call("is_verifier", toAddress(donor))), false);
+console.log("Read the deployment admin; enforced authorization rejected an unsigned verifier appointment");
 const appointed = await send("add_verifier", admin, contract.call("add_verifier", toAddress(verifier)));
 
 const config = loadConfig({
@@ -125,9 +123,7 @@ async function login(signer: Keypair) {
 }
 
 async function checkPublic(signer: Keypair, kind: string) {
-  const simulation = await chain.simulateTransaction(await build(admin, contract.call("is_verified", toAddress(signer), toKind(kind))));
-  assert.ok(rpc.Api.isSimulationSuccess(simulation) && simulation.result);
-  return scValToNative(simulation.result.retval);
+  return read(admin, contract.call("is_verified", toAddress(signer), toKind(kind)));
 }
 
 async function flow(type: "donor" | "organization", account: Keypair, verifierToken: string) {
@@ -212,7 +208,9 @@ try {
   const evidenceFile = `evidence/testnet-sep-e2e-${Date.now()}.json`;
   await writeFile(evidenceFile, JSON.stringify({
     network: "testnet", recordedAt: new Date().toISOString(), contractId, wasmHash,
-    deployment: deployment.hash, initialized: initialized.hash, appointed: appointed.hash,
+    deployment: deployment.hash, uploaded: uploaded?.hash, initialized: initialized?.hash, appointed: appointed.hash,
+    admin: admin.publicKey(), unauthorizedAppointmentRejected: true,
+    unsignedConstructorRejected: registryWasmPath ? true : undefined,
     donor: { account: kyc.owner, submitted: kyc.submitted.hash, verified: kyc.verified.hash, revoked: kyc.revoked.hash },
     organization: { account: kyb.owner, submitted: kyb.submitted.hash, verified: kyb.verified.hash, revoked: kyb.revoked.hash },
     events: observed.map(({ hash, ledger, name, subject }) => ({ hash, ledger, name, subject })),

@@ -2,3 +2,6 @@
 .env.*
 node_modules/
 .data/
+
+/evidence/testnet-sep-e2e-*.json
+/evidence/testnet-verified-donations-*.json

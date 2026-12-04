@@ -38,3 +38,10 @@ Soroban RPC devolvió `verifier_added` y, para cada cuenta, `identity_submitted`
 `identity_verified` e `identity_revoked`. El ensayo comprobó sus transacciones,
 direcciones, tipos y el contenido correspondiente de huella o verificador.
 `identity_rejected` y `verifier_removed` quedan fuera de este recorrido de testnet.
+
+## Ensayo competitivo
+
+- [Constructor atómico y SEP sobre el nuevo WASM](testnet-atomic-registry.json).
+- [Donación condicionada y saldos en Testnet](testnet-verified-donations.json).
+
+Los comandos y comprobaciones están en la [guía de demo](../../../docs/demo-competitiva-testnet.md).

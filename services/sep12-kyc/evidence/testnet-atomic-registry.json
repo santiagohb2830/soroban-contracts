@@ -1,0 +1,68 @@
+{
+  "network": "testnet",
+  "recordedAt": "2026-12-04T23:15:34.240Z",
+  "contractId": "CBNAXS6DSRZVFFOC67O4JNGHT6PWJ5IRWHS2EXYV732FLCKTIU5FZEPF",
+  "wasmHash": "bda1c51f609d061769a654deaaedc86e8de2a2b4ad392fc819ad0a62d6ff8c4b",
+  "deployment": "a3612467463bb0683f356afad3ffb011eb30e225ba3e19af2758aff9aecb634e",
+  "uploaded": "d00264c80c5b11c8cf64f63578e12f338e16556e1c5d7ad186099c781874cae4",
+  "appointed": "fd6afec6dbdc0108fbf9ef1075b0624b8bedaa45738ff61f08e3b847ec7ca4fb",
+  "admin": "GAI4LO4ZFLZDJJ3ZDEJWMNLKZDPNHSTQMI4HFUYPS6NAYPJAUTS7W7GJ",
+  "unauthorizedAppointmentRejected": true,
+  "unsignedConstructorRejected": true,
+  "donor": {
+    "account": "GDEQ7TMZGREC2ZRBLSURO7SZKGS374XSSHDB4O5QFEQIUSXIH3KVJSY2",
+    "submitted": "bcf4008fb2fc0c943853355a2d41daffdb87b93f5712ec98cd04db4e972a6242",
+    "verified": "c2b2ad45071329dc24f18ee3293a0004f8dd564dede66a36b0cf5ef34c154544",
+    "revoked": "9acda26836f6e6386bcb32db39818e4ad8ee5b579f2ac5033d0718f1e355d499"
+  },
+  "organization": {
+    "account": "GCE3HAKX6HRWAUAWE32MZMFZ5UKF46PM2H4K3XV7O7DHTN2YXLKXOPGS",
+    "submitted": "bc0fc5a56c05999f3112810bcb5482abe36e21e870495a9d8e4aebe3bbd69104",
+    "verified": "99580ff0782db8f0edc5f37dbde481c52d9180865b446778917e50a4bc439d61",
+    "revoked": "2e0299ce789c0293316bf8462f215700e213e7cc8dae3c29ad99958c69a6ccd1"
+  },
+  "events": [
+    {
+      "hash": "fd6afec6dbdc0108fbf9ef1075b0624b8bedaa45738ff61f08e3b847ec7ca4fb",
+      "ledger": 6080489,
+      "name": "verifier_added",
+      "subject": "GCLH2OUL6S46QKQVL5YOWYPWM2XCJZVZQ37PIWSEKOVKGUMEZHEPCT2Q"
+    },
+    {
+      "hash": "bcf4008fb2fc0c943853355a2d41daffdb87b93f5712ec98cd04db4e972a6242",
+      "ledger": 6080492,
+      "name": "identity_submitted",
+      "subject": "GDEQ7TMZGREC2ZRBLSURO7SZKGS374XSSHDB4O5QFEQIUSXIH3KVJSY2"
+    },
+    {
+      "hash": "c2b2ad45071329dc24f18ee3293a0004f8dd564dede66a36b0cf5ef34c154544",
+      "ledger": 6080493,
+      "name": "identity_verified",
+      "subject": "GDEQ7TMZGREC2ZRBLSURO7SZKGS374XSSHDB4O5QFEQIUSXIH3KVJSY2"
+    },
+    {
+      "hash": "9acda26836f6e6386bcb32db39818e4ad8ee5b579f2ac5033d0718f1e355d499",
+      "ledger": 6080494,
+      "name": "identity_revoked",
+      "subject": "GDEQ7TMZGREC2ZRBLSURO7SZKGS374XSSHDB4O5QFEQIUSXIH3KVJSY2"
+    },
+    {
+      "hash": "bc0fc5a56c05999f3112810bcb5482abe36e21e870495a9d8e4aebe3bbd69104",
+      "ledger": 6080495,
+      "name": "identity_submitted",
+      "subject": "GCE3HAKX6HRWAUAWE32MZMFZ5UKF46PM2H4K3XV7O7DHTN2YXLKXOPGS"
+    },
+    {
+      "hash": "99580ff0782db8f0edc5f37dbde481c52d9180865b446778917e50a4bc439d61",
+      "ledger": 6080496,
+      "name": "identity_verified",
+      "subject": "GCE3HAKX6HRWAUAWE32MZMFZ5UKF46PM2H4K3XV7O7DHTN2YXLKXOPGS"
+    },
+    {
+      "hash": "2e0299ce789c0293316bf8462f215700e213e7cc8dae3c29ad99958c69a6ccd1",
+      "ledger": 6080497,
+      "name": "identity_revoked",
+      "subject": "GCE3HAKX6HRWAUAWE32MZMFZ5UKF46PM2H4K3XV7O7DHTN2YXLKXOPGS"
+    }
+  ]
+}

@@ -1,0 +1,82 @@
+{
+  "network": "testnet",
+  "recordedAt": "2026-12-04T23:16:19.658Z",
+  "registry": {
+    "id": "CAGGCY7IYL4J47XSH7XIV3RFHEBFRCIEYB3O5JE5MFTOC55TCJQWOGPW",
+    "wasmHash": "bda1c51f609d061769a654deaaedc86e8de2a2b4ad392fc819ad0a62d6ff8c4b",
+    "upload": "7110e4303de4b1568330b963d04903cbda7a7941ed6278adffaacdbec567a356",
+    "deployment": "087b435f65ea33d553621051a6e31d849e949a1ff793517434e05aa84b39555d"
+  },
+  "treasury": {
+    "id": "CC5R4V57GJ3XHIOAXIMW5ZI52NSQYEJCLHGJFZSBPRHLR7UAIJCSN4G6",
+    "wasmHash": "8cb30d88e77a605354453839ef08e8e908d3992722668fe896fd376f3fba4828",
+    "upload": "04f06fb91013474288c97b40b4b93ccd732a7e5994f4eeb3df1fbc3a8173ca3a",
+    "deployment": "bf960a13fc44cdfe224c04ce3d75ea6ec22f405548bffcc191660098b2d8e452"
+  },
+  "token": {
+    "id": "CDFBPGMWNNQ5IVALVIUMI76QZWXE77TUBGJXT4XTCKMYQFUV7RAIUFKN",
+    "code": "DEMO",
+    "issuer": "GAFTYV5PNC5SSFPC6FX3WBXRH6O7Y4LAEFHPUHJ2M3O3AX3AU63PLNEX",
+    "created": "5e8efc351f9ed07091eade6d1b542040e93462d0e7a99b8935fad083cae6b5ac",
+    "minted": "c7940f53cf5705dc5d721024dcb28244f145190041d27d6b5c49dc8c7a976e88"
+  },
+  "donor": "GCUQIM5ZT4MOGQ7G6IPWRFK2T2CZTNS6BN7KKOJHN6FAWC2LF6RRFVJL",
+  "organization": "GCUIZJYMCL2N2WAVCKS7XSGATJJQJE4HURMGJVU3GAKDXSCTSDZCTLZQ",
+  "trustlines": [
+    "77238fcdea2c1a8887a5cd02f3f4806f2153b0a5317b09a4a8ff6f76e9f22a5f",
+    "62d4713d8a1427e247c3996e1c80ea0b113e737184701387b666bb519b2af52c"
+  ],
+  "appointed": "48313e47567b0b1bd0585090c8eaae0f2f1c797c649b18b5ea78c0401bb85a55",
+  "kyc": "b6ce40115b53c2cf586eb71573229077228f49e66629c72e7bf7f6db7db37d48",
+  "kyb": "750760b18d7f3a4aca9e17996fcefd4ed96e534109a54ec1de592efc6d1c2baf",
+  "donorVerified": "292e4012967fcfeaecf570c8a24b75103673b00e7edb228b8beafddb6881c8e9",
+  "organizationVerified": "a480950e10f8c68099f6ad0310231d9bca35709f4c731803014644c41c801f36",
+  "accepted": {
+    "hash": "60f40615206bd31e25e784036bd527f0f109d4e02c736b906d3fab4ed98809cb",
+    "ledger": 6080505,
+    "amount": "25000000",
+    "balances": [
+      "75000000",
+      "25000000"
+    ]
+  },
+  "revoked": "6a0d3d609e85b1ef5a51bac70ac3938b5d8ac8e70178dd82928b794e82f0224b",
+  "rejected": [
+    {
+      "label": "Before KYC",
+      "error": 2,
+      "before": [
+        "100000000",
+        "0"
+      ],
+      "after": [
+        "100000000",
+        "0"
+      ]
+    },
+    {
+      "label": "Before KYB",
+      "error": 3,
+      "before": [
+        "100000000",
+        "0"
+      ],
+      "after": [
+        "100000000",
+        "0"
+      ]
+    },
+    {
+      "label": "After KYB revocation",
+      "error": 3,
+      "before": [
+        "75000000",
+        "25000000"
+      ],
+      "after": [
+        "75000000",
+        "25000000"
+      ]
+    }
+  ]
+}

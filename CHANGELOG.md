@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `verified-donations`, a separate Testnet treasury that checks KYC and KYB before
+  transferring demo tokens to the organization (ADR 0005).
 - `identity-registry` 0.1.0, KYC and KYB on Stellar: donors and organisations submit the SHA-256
   of their SEP-12 data, an admin appoints verifiers, verifiers verify, reject or revoke, and
   other contracts ask `is_verified`. No personal data on the ledger (`docs/kyc-kyb.md`).
@@ -26,6 +28,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Fresh `identity-registry` deployments set the administrator in an authorized
+  constructor (ADR 0004).
 - `soroban-sdk` 23.0.0 to 29.0.1, matching the protocol mainnet runs; Stellar CLI 27 in CI.
 - Architecture, events, storage and verification documents describe `budget-treasury`.
 
