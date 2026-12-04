@@ -1,0 +1,32 @@
+{
+  "donor": [
+    {
+      "first_name": "Donante",
+      "last_name": "Demo",
+      "id_type": "CC",
+      "id_number": "DEMO-0001",
+      "email_address": "donante@example.invalid"
+    },
+    {
+      "first_name": "Donante",
+      "last_name": "Demo",
+      "id_type": "CC",
+      "id_number": "DEMO-0002",
+      "email_address": "donante@example.invalid"
+    }
+  ],
+  "organization": [
+    {
+      "organization.name": "Fundación demo Truway",
+      "organization.VAT_number": "DEMO-NIT-0001",
+      "organization.registration_number": "DEMO-REG-0001",
+      "organization.registered_address": "Dirección ficticia de demo"
+    },
+    {
+      "organization.name": "Fundación demo Truway",
+      "organization.VAT_number": "DEMO-NIT-0002",
+      "organization.registration_number": "DEMO-REG-0001",
+      "organization.registered_address": "Dirección ficticia de demo"
+    }
+  ]
+}
