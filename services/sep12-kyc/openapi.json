@@ -1,0 +1,726 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Truway KYC/KYB demo API",
+    "version": "0.1.0-draft",
+    "description": "Design only. Testnet and synthetic fixtures. SEP-10 for funded classic G accounts, SEP-12 customer read/upsert/delete, and separately named Truway integration endpoints."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8787",
+      "description": "Local demo"
+    },
+    {
+      "url": "https://{host}",
+      "description": "Public demo",
+      "variables": {
+        "host": {
+          "default": "truway-kyc-demo.onrender.com"
+        }
+      }
+    }
+  ],
+  "paths": {
+    "/.well-known/stellar.toml": {
+      "get": {
+        "operationId": "discoverStellar",
+        "summary": "SEP-1 discovery for Stellar testnet",
+        "responses": {
+          "200": {
+            "description": "Stellar TOML metadata",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth": {
+      "get": {
+        "operationId": "issueChallenge",
+        "summary": "Issue a SEP-10 challenge for a classic testnet account",
+        "parameters": [
+          {
+            "name": "account",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Address"
+            }
+          },
+          {
+            "name": "home_domain",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Server-signed challenge",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Challenge"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        }
+      },
+      "post": {
+        "operationId": "exchangeChallenge",
+        "summary": "Exchange a valid, unused signed SEP-10 challenge for a JWT",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignedChallenge"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/SignedChallenge"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Short-lived SEP-10 JWT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Token"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        }
+      }
+    },
+    "/customer": {
+      "get": {
+        "operationId": "getCustomer",
+        "summary": "Get only the authenticated customer's requirements and status",
+        "security": [
+          {
+            "sep10Jwt": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/CustomerId"
+            }
+          },
+          {
+            "name": "account",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Address"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Kind"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Requirements or current status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        }
+      },
+      "put": {
+        "operationId": "putCustomer",
+        "summary": "Upsert synthetic SEP-9 fields for the authenticated customer",
+        "security": [
+          {
+            "sep10Jwt": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerInput"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerInput"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Information received or updated idempotently",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "$ref": "#/components/schemas/CustomerId"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        }
+      }
+    },
+    "/customer/{account}": {
+      "delete": {
+        "operationId": "deleteCustomer",
+        "summary": "Remove only the caller's off-chain dossier",
+        "description": "This does not change public history or authorize an on-chain revocation.",
+        "security": [
+          {
+            "sep10Jwt": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "account",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Address"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Off-chain dossier deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {},
+                  "required": [],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          }
+        }
+      }
+    },
+    "/demo/customer/commitment": {
+      "get": {
+        "operationId": "getOwnCommitment",
+        "summary": "Truway extension to prepare or reconcile a Soroban submission",
+        "security": [
+          {
+            "sep10Jwt": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/CustomerId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Associated immutable dossier revision and chain state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Commitment"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        }
+      }
+    },
+    "/demo/reviews/{account}": {
+      "get": {
+        "operationId": "getReview",
+        "summary": "Truway extension to read a synthetic dossier before review",
+        "description": "Requires a valid SEP-10 session plus a server-side check that the caller is an active verifier for the configured registry.",
+        "security": [
+          {
+            "sep10Jwt": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "account",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Address"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Private review data for the matching pending dossier",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "commitment": {
+                      "$ref": "#/components/schemas/Commitment"
+                    },
+                    "fields": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "commitment",
+                    "fields"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "sep10Jwt": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "Address": {
+        "type": "string",
+        "pattern": "^G[A-Z2-7]{55}$",
+        "description": "Ordinary Stellar testnet address. Check the StrKey checksum on the server."
+      },
+      "CustomerId": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "Kind": {
+        "type": "string",
+        "enum": [
+          "donor",
+          "organization"
+        ]
+      },
+      "Challenge": {
+        "type": "object",
+        "properties": {
+          "transaction": {
+            "type": "string"
+          },
+          "network_passphrase": {
+            "const": "Test SDF Network ; September 2015"
+          }
+        },
+        "required": [
+          "transaction",
+          "network_passphrase"
+        ],
+        "additionalProperties": false
+      },
+      "SignedChallenge": {
+        "type": "object",
+        "properties": {
+          "transaction": {
+            "type": "string",
+            "maxLength": 16384
+          }
+        },
+        "required": [
+          "transaction"
+        ],
+        "additionalProperties": false
+      },
+      "Token": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "additionalProperties": false
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false
+      },
+      "CustomerInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/CustomerId"
+          },
+          "account": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "type": {
+            "$ref": "#/components/schemas/Kind"
+          },
+          "first_name": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "last_name": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "id_type": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "id_number": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "email_address": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "organization.name": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "organization.VAT_number": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "organization.registration_number": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "organization.registered_address": {
+            "type": "string",
+            "maxLength": 256
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "CustomerStatus": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/CustomerId"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "NEEDS_INFO",
+              "PROCESSING",
+              "ACCEPTED",
+              "REJECTED"
+            ]
+          },
+          "fields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "const": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "optional": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "type",
+                "description"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "Commitment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/CustomerId"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "account": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "type": {
+            "$ref": "#/components/schemas/Kind"
+          },
+          "contractId": {
+            "type": "string",
+            "pattern": "^C[A-Z2-7]{55}$"
+          },
+          "dataHash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "hashVersion": {
+            "const": "truway-sep12-v1"
+          },
+          "chainStatus": {
+            "enum": [
+              null,
+              "Pending",
+              "Verified",
+              "Rejected",
+              "Revoked"
+            ]
+          },
+          "linked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "account",
+          "type",
+          "contractId",
+          "dataHash",
+          "hashVersion",
+          "chainStatus",
+          "linked"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "responses": {
+      "E400": {
+        "description": "Invalid or unsupported request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E401": {
+        "description": "Missing or invalid authentication",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E403": {
+        "description": "Role is not authorised",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E404": {
+        "description": "Customer or revision not found within the caller's scope",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E409": {
+        "description": "Identity kind, revision or chain state conflicts",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E413": {
+        "description": "Request too large",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E429": {
+        "description": "Rate limit exceeded",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E503": {
+        "description": "The ledger or authentication service could not be checked",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    }
+  }
+}

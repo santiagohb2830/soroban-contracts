@@ -1,0 +1,130 @@
+# Backend SEP-10 / SEP-12 de Truway
+
+Servicio aislado para la demo de Legacy Ledger. El portal y el contrato del repositorio
+compartido siguen separados. La API entrega desafíos SEP-10, recibe expedientes SEP-12 y consulta
+el contrato existente sin firmar ni enviar transacciones. Solo admite los datos ficticios de
+[fixtures/synthetic.json](fixtures/synthetic.json).
+
+## Arranque local
+
+Desde PowerShell, en `grupo_sueter/sep-backend`, con Node.js 24 y npm:
+
+```powershell
+npm ci --ignore-scripts
+npm run check
+npm test
+npm run init:local
+npm run start:local
+```
+
+`init:local` crea `.env` con tres secretos diferentes y conserva un archivo existente. En modo
+local el servicio se enlaza a `127.0.0.1`, usa PostgreSQL embebido mediante PGlite y guarda los
+datos de demo en `.data/postgres`. Ambos archivos/directorios se excluyen de Git. Preserva
+`.env` para descifrar los datos después de reiniciar.
+
+Para usar PostgreSQL por red, copia `env.example` a `.env`, desactiva
+`DEMO_DB_DIR` y configura `DATABASE_URL`. El arranque aplica una migración idempotente.
+
+## Comprobar Rabet
+
+1. Abre <http://127.0.0.1:8787/probe/> en el perfil del navegador que tiene Rabet.
+2. Selecciona una cuenta ficticia de Stellar testnet ya fondeada y abre la extensión.
+3. Pulsa **Conectar Rabet y firmar desafío**. Confirma el diálogo de firma.
+4. La sonda debe mostrar «SEP-10 confirmado con Rabet» y el estado devuelto por un
+   GET autenticado de SEP-12. En una cuenta nueva se espera `NEEDS_INFO`.
+5. Repite el flujo y cancela la firma. La sonda debe informar la cancelación y la API no debe
+   entregar un JWT. El XDR de autenticación se canjea por HTTP.
+
+La sonda comprueba la red, la dirección y la firma del servidor antes de pedir la firma. Tras
+firmar, comprueba que la firma original sigue en el sobre. No guarda ni muestra el JWT.
+Funciona en modo loopback con `RABET_PROBE=1` y carga el SDK desde el paquete fijado.
+
+El servidor exige una firma válida de un firmante Ed25519 activo del cliente. Si Horizon
+informa un umbral medio mayor a cero, las firmas del cliente deben alcanzarlo. Si informa
+cero, al menos una firma del cliente debe aportar peso positivo. La firma del servidor
+se verifica por separado y su peso nunca cuenta para el cliente.
+
+## Integración del portal
+
+El [OpenAPI del servicio](openapi.json) define respuestas y transporte. Secuencia:
+
+1. Obtener `GET /.well-known/stellar.toml` y `GET /auth?account=G…`. Validar XDR, dominio,
+   red y firma preexistente. Firmar con Rabet y devolver `{transaction}` a `POST /auth`.
+2. Mantener el token en memoria. Enviar `Authorization: Bearer <token>` a
+   `GET /customer?type=donor` o `organization` y a `PUT /customer` con el tipo y los campos de
+   la fixture correspondiente. Guardar el `id` de la respuesta `202`.
+3. Consultar `GET /demo/customer/commitment?id=…` y usar su `dataHash` hexadecimal de 32 bytes
+   como argumento de `submit_kyc` o `submit_kyb` en el `contractId` que devuelve la API. La
+   wallet del titular firma la transacción Soroban. Si la página apunta a otro contrato,
+   el control debe detectarlo antes de pedir la firma.
+4. Consultar el estado con `GET /customer?id=…`. `ACCEPTED` exige un registro `Verified`
+   cuya cuenta, tipo y huella coinciden. Rechazo o revocación de la revisión enlazada se
+   presentan como `NEEDS_INFO` para permitir corrección y reenvío.
+5. Para revisar, la wallet verificadora inicia su propia sesión y llama a
+   `GET /demo/reviews/{account}`. Solo recibe el expediente ficticio que coincide con una
+   solicitud pendiente. Firma la decisión vía el flujo Soroban existente. Comprobar otra vez
+   el estado justo antes de presentar la firma. El contrato actual no vincula esa decisión
+   a una revisión concreta, así que también hay que volver a leer después de confirmarla.
+
+Para corregir, la segunda fixture de cada tipo cambia únicamente el número del documento o el
+NIT. El PUT conserva el ID y genera una revisión nueva, excepto cuando los campos repetidos son
+idénticos. `DELETE /customer/{account}` elimina el expediente únicamente para su titular.
+El borrado fuera de cadena se mantiene separado de la revocación on-chain.
+
+El alcance admite cuentas clásicas fondeadas de testnet, firmantes Ed25519, expedientes de texto
+e identificación por cuenta o ID del titular. Quedan fuera cuentas compartidas, memos, archivos,
+OTP y callbacks. Es un perfil de demostración de SEP-10/12 con datos ficticios, sin pretensión
+de conformidad completa de un anchor de producción.
+
+## Desplegar en Render Free tras la revisión
+
+1. Crea un PostgreSQL **Free** en la misma región que el Web Service **Free**. Usa el URL interno
+   de PostgreSQL en `DATABASE_URL`. Conserva el plan gratuito y revisa sus límites.
+2. En el repositorio que el equipo autorice, selecciona la carpeta que contenga este
+   `package.json` como **Root Directory**. Runtime **Node**, build
+   `npm ci --omit=dev --ignore-scripts` y start `npm start`. Render proporciona `PORT`.
+3. Configura `PUBLIC_URL` con el origen HTTPS asignado, `TRUST_PROXY=1` para el despliegue directo
+   tras el proxy de Render, `SEP10_SIGNING_SECRET`, `JWT_SECRET`, `EXPEDIENT_DATA_KEY`,
+   `IDENTITY_REGISTRY_ID`, `STELLAR_READ_SOURCE` y, si el portal es otro origen,
+   `CORS_ORIGINS` con sus orígenes exactos separados por comas. Mantén las tres claves de
+   servicio separadas y estables entre reinicios. Deja ausentes `DEMO_DB_DIR` y `RABET_PROBE`.
+4. Configura la comprobación HTTP con `/.well-known/stellar.toml`. Verifica que el TOML publique
+   el dominio correcto y las URLs HTTPS. Prueba el flujo con los datos sintéticos.
+5. Antes del pitch, abre el servicio con tiempo para que arranque tras la inactividad y prepara
+   también la versión local. El almacenamiento del Web Service es efímero.
+   [Límites de Render Free](https://render.com/docs/free)
+
+`STELLAR_READ_SOURCE` es una dirección pública fondeada de testnet para las simulaciones. El
+servicio no necesita la clave privada de esa cuenta ni la de un verificador.
+
+## Evidencia y ensayo en Testnet
+
+La [guía de integración para Andrés](INTEGRACION-ANDRES.md) detalla las llamadas y los estados del
+portal. El [registro de evidencia](evidence/README.md) documenta la firma SEP-10 con Rabet y la
+prueba integral para donante y organización.
+
+Para repetir la prueba integral desde esta carpeta:
+
+```powershell
+$env:RUN_TESTNET_E2E = '1'
+node scripts/testnet-e2e.ts
+Remove-Item Env:RUN_TESTNET_E2E
+```
+
+El ensayo fondea cuatro cuentas temporales con Friendbot y envía transacciones a una instancia
+nueva de Testnet. Verifica que el WASM descargado coincide con el hash esperado, usa un
+expediente ficticio por tipo y guarda evidencia pública en un archivo JSON nuevo. No reutiliza
+llaves del equipo ni modifica el manifiesto de despliegue.
+
+## Unidades de contribución para revisión
+
+1. Runtime, configuración, migración y repositorio de datos.
+2. SEP-1 y SEP-10 con consumo atómico del desafío y JWT.
+3. SEP-12 con cifrado, idempotencia, separación por titular y fixtures.
+4. Reconciliación con el registro y lectura privada para verificadores.
+5. Pruebas de integración, persistencia, competencia por el desafío y sonda local de Rabet.
+6. Instrucciones y configuración local/Render.
+
+El backend usa el SDK oficial para XDR, Horizon y Soroban. Los tests HTTP usan firmas reales del
+SDK con claves generadas en la prueba. El fixture de firmantes y las decisiones de Stellar que se
+inyectan en los tests permiten probar casos deterministas sin enviar transacciones.
