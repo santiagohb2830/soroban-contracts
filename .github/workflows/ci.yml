@@ -62,6 +62,13 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: node --check probe/probe.js
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: services/sep12-kyc/scripts/requirements-interop.txt
+      - run: python -m pip install -r scripts/requirements-interop.txt
+      - run: python scripts/sep-interop.py --offline
 
   build:
     name: Build WASM
@@ -85,6 +92,7 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - run: stellar --version
       - name: Build
+        shell: bash
         run: ./scripts/build.sh | tee wasm-sizes.txt
       - name: Check the Proof of Spend declaration
         run: |
