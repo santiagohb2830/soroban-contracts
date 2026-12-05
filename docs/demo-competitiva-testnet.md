@@ -7,9 +7,11 @@ generan en memoria. Cada corrida escribe un JSON local fechado en
 
 ## Comprobaciones previas
 
-Desde la raíz, con Bash, Rust según `rust-toolchain.toml`, Stellar CLI y Node.js 24:
+Clona el repositorio en una carpeta nueva y entra en ella. Usa Bash (WSL en Windows), Git, Rust según `rust-toolchain.toml`, Stellar CLI y Node.js 24. Comprueba que Node.js y Stellar CLI estén disponibles en la terminal que ejecutará cada bloque. El primer build descarga dependencias de Rust y npm instala las dependencias bloqueadas. Los ensayos requieren acceso a Friendbot y al RPC público de Testnet. La revisión del clon limpio usó Rust 1.96.0, Stellar CLI 30.0.1 y Node.js 24.15.0.
 
 ```bash
+git clone --depth 1 --branch main https://github.com/santiagohb2830/soroban-contracts.git truway-demo
+cd truway-demo
 stellar --version
 node --version
 cargo test --locked -p identity-registry -p verified-donations
@@ -19,6 +21,27 @@ cd services/sep12-kyc
 npm ci --ignore-scripts
 npm run check
 npm test
+```
+
+### Windows con Rust y Stellar CLI en WSL
+
+Después de clonar en una carpeta accesible desde ambos entornos, abre Bash en WSL en la raíz del clon y ejecuta las comprobaciones de Stellar, las pruebas de Rust y los dos builds del bloque anterior. En PowerShell, desde la misma raíz, ejecuta:
+
+```powershell
+Set-Location services/sep12-kyc
+node --version
+npm.cmd ci --ignore-scripts
+npm.cmd run check
+npm.cmd test
+```
+
+Ejecuta los dos ensayos desde esa misma sesión de PowerShell.
+
+```powershell
+$env:RUN_TESTNET_E2E = "1"
+$env:REGISTRY_WASM = "../../target/wasm32v1-none/release/identity_registry.wasm"
+node scripts/testnet-e2e.ts
+node scripts/testnet-donations.ts "../../target/wasm32v1-none/release/identity_registry.wasm" "../../target/wasm32v1-none/release/verified_donations.wasm"
 ```
 
 ## Constructor y SEP-10/SEP-12
@@ -84,3 +107,5 @@ a las donaciones que pasan por la tesorería de demo.
   [Transferencia](https://stellar.expert/explorer/testnet/tx/60f40615206bd31e25e784036bd527f0f109d4e02c736b906d3fab4ed98809cb) ·
   [Revocación KYB](https://stellar.expert/explorer/testnet/tx/6a0d3d609e85b1ef5a51bac70ac3938b5d8ac8e70178dd82928b794e82f0224b) ·
   [Evidencia de donaciones](../services/sep12-kyc/evidence/testnet-verified-donations.json).
+
+Para comprobar las transacciones y el estado desde una consulta pública, sigue la [ficha de evidencias para el jurado](evidencias-jurado-testnet.md).
