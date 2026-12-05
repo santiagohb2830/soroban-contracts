@@ -46,8 +46,19 @@ function ordered(fields: Fields): string {
   return JSON.stringify(Object.fromEntries(Object.keys(fields).sort().map((key) => [key, fields[key]])));
 }
 
-function remaining(kind: Kind, fields: Fields) {
-  return Object.fromEntries(Object.entries(labels[kind])
+const spanishLabels: Record<Kind, Fields> = {
+  donor: {
+    first_name: "Nombre", last_name: "Apellido", id_type: "Tipo de documento",
+    id_number: "Número de documento", email_address: "Correo electrónico",
+  },
+  organization: {
+    "organization.name": "Nombre de la organización", "organization.VAT_number": "Identificación tributaria",
+    "organization.registration_number": "Número de registro", "organization.registered_address": "Dirección registrada",
+  },
+};
+
+function remaining(kind: Kind, fields: Fields, spanish = false) {
+  return Object.fromEntries(Object.entries((spanish ? spanishLabels : labels)[kind])
     .filter(([key]) => !fields[key])
     .map(([key, description]) => [key, { type: "string", description }]));
 }
@@ -105,22 +116,27 @@ export function createCustomers(config: Config, store: Store, registry: Registry
   }
 
   async function get(account: string, input: Record<string, unknown>) {
-    if (Object.keys(input).some((key) => !["id", "account", "type"].includes(key))) throw bad("Unsupported customer lookup");
+    if (Object.keys(input).some((key) => !["id", "account", "type", "lang"].includes(key))) throw bad("Unsupported customer lookup");
+    if (input.lang !== undefined && input.lang !== "en" && input.lang !== "es") throw bad("Use lang en or es");
+    const spanish = input.lang === "es";
     owner(input.account, account);
     const id = customerId(input.id);
     const row = await store.customer(account, id);
     if (id && !row) throw missing();
     const kind = kindOf(input.type, row?.kind);
-    const fields = remaining(kind, row ? readFields(row) : {});
+    const fields = remaining(kind, row ? readFields(row) : {}, spanish);
     if (!row || Object.keys(fields).length) return { ...(row && { id: row.id }), status: "NEEDS_INFO", fields };
 
     const chain = await chainRecord(account);
     const linked = matches(row, chain);
     if (linked && chain?.status === "Verified") return { id: row.id, status: "ACCEPTED" };
     if (linked && (chain?.status === "Rejected" || chain?.status === "Revoked")) {
-      return { id: row.id, status: "NEEDS_INFO", fields: remaining(kind, {}), message: "Correct the demo information and resubmit" };
+      return { id: row.id, status: "NEEDS_INFO", fields: remaining(kind, {}, spanish),
+        message: spanish ? "Corrige los datos de prueba y vuelve a enviarlos" : "Correct the demo information and resubmit" };
     }
-    const message = chain && !linked ? "The Stellar record does not match this revision" : undefined;
+    const message = chain && !linked
+      ? (spanish ? "El registro de Stellar no coincide con esta revisión" : "The Stellar record does not match this revision")
+      : undefined;
     return { id: row.id, status: "PROCESSING", ...(message && { message }) };
   }
 

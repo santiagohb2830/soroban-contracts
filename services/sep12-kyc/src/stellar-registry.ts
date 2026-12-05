@@ -14,10 +14,12 @@ export interface Registry {
   isVerifier(account: string): Promise<boolean>;
 }
 
-export function stellarReaders(config: Config): { registry: Registry; policy: SignerPolicy } {
+export function stellarReaders(
+  config: Config,
+  server: Pick<rpc.Server, "simulateTransaction"> = new rpc.Server(config.rpcUrl, { timeout: 8_000 }),
+): { registry: Registry; policy: SignerPolicy } {
   const horizon = new Horizon.Server(config.horizonUrl);
   horizon.httpClient.defaults.timeout = 8_000;
-  const server = new rpc.Server(config.rpcUrl, { timeout: 8_000 });
   const contract = new Contract(config.contractId);
 
   async function read(method: string, account: string): Promise<unknown> {
@@ -29,7 +31,10 @@ export function stellarReaders(config: Config): { registry: Registry; policy: Si
       .setTimeout(30)
       .build();
     const result = await server.simulateTransaction(tx);
-    if (!rpc.Api.isSimulationSuccess(result) || !result.result) throw new Error("Registry simulation did not return a value");
+    // RPC can simulate archived entries as if restored. They are not current ledger state.
+    if (!rpc.Api.isSimulationSuccess(result) || rpc.Api.isSimulationRestore(result) || !result.result) {
+      throw new Error("Registry simulation did not return live state");
+    }
     return scValToNative(result.result.retval);
   }
 

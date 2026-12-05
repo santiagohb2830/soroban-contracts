@@ -157,6 +157,12 @@
             "schema": {
               "$ref": "#/components/schemas/Kind"
             }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "enum": ["en", "es"], "default": "en" }
           }
         ],
         "responses": {

@@ -128,3 +128,5 @@ llaves del equipo ni modifica el manifiesto de despliegue.
 El backend usa el SDK oficial para XDR, Horizon y Soroban. Los tests HTTP usan firmas reales del
 SDK con claves generadas en la prueba. El fixture de firmantes y las decisiones de Stellar que se
 inyectan en los tests permiten probar casos deterministas sin enviar transacciones.
+
+La [matriz de cumplimiento SEP](SEP-CUMPLIMIENTO.md) describe el perfil y la prueba con un cliente Python independiente.

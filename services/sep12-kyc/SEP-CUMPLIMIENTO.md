@@ -1,0 +1,35 @@
+# Interoperabilidad y alcance SEP
+
+Esta matriz describe el perfil de demostración con cuentas clásicas y datos ficticios en Stellar Testnet. La API del portal conserva sus rutas, códigos y campos actuales. El idioma de consulta se amplía de manera opcional.
+
+| Especificación | Alcance comprobado | Límites |
+|---|---|---|
+| [SEP-1](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0001.md) | Descubrimiento en /.well-known/stellar.toml. El archivo anuncia passphrase, clave pública, WEB_AUTH_ENDPOINT y KYC_SERVER. La sonda Python lee TOML, comprueba CORS y valida red y origen. | El ensayo corre en loopback. En una URL pública, confirmar HTTPS y que el origen anunciado coincide con el despliegue. |
+| [SEP-9](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0009.md) | Los nombres y tipos de campos anunciados para donantes y organizaciones coinciden con el vocabulario SEP-9 del subconjunto admitido. Las pruebas comparan los nombres declarados con los datos de prueba. | Los campos son de texto y solo se aceptan los fixtures publicados. |
+| [SEP-10](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0010.md) | Desafío con secuencia cero, tiempo limitado, dominios y firma del servidor. Firma del cliente conforme al umbral de Horizon, consumo atómico y JWT con emisor, audiencia, sujeto y vencimiento. La prueba Python verifica la firma del servidor y demuestra umbral 2 y bloqueo de reutilización. | Cuentas G financiadas y firmas Ed25519. Quedan fuera cuentas M, memos, client_domain y cuentas sin financiar. |
+| [SEP-12](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0012.md) | GET, PUT y DELETE autenticados. Consulta de requisitos, envíos idempotentes, estados conciliados con el registro y 404 para expedientes ajenos. GET admite lang=en o lang=es. Los nombres y tipos se conservan al traducir descripciones y mensajes de estado. | Quedan fuera SEP-45, cuentas agrupadas, transaction_id, callbacks, archivos y códigos de confirmación. Las rutas /demo son extensiones de Truway. |
+
+El cliente Python usa exclusivamente los endpoints descubiertos y acepta el estado PROCESSING tras crear un expediente. Ese estado indica que el servidor recibió los datos. La aprobación requiere el flujo separado del registro y del verificador. En una lectura que requiera restaurar entradas archivadas, un timeout o una respuesta inválida del RPC, la API devuelve 503 y evita usar una aprobación previa.
+
+## Reproducción
+
+Desde services/sep12-kyc con Node 24 y Python 3.11 o superior:
+
+```bash
+npm ci --ignore-scripts
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r scripts/requirements-interop.txt
+python scripts/sep-interop.py --offline
+python scripts/sep-interop.py --testnet --evidence evidence/testnet-python-interop-new.json
+```
+
+En PowerShell, usa `.venv\Scripts\python.exe` para los comandos posteriores a la creación del entorno. El modo offline ejecuta el backend en loopback y usa una política de firmas y lecturas simuladas, como en CI. El modo Testnet fondea dos cuentas nuevas, configura multifirma de manera real en la del donante y usa el registro descartable de la prueba del constructor para lecturas. Las claves y los JWT permanecen en memoria. Conserva solo el JSON de prueba público revisado.
+
+[Resultado Python en Testnet](evidence/testnet-python-interop.json)
+
+## GitHub Actions
+
+El job SEP ejecuta typecheck, pruebas HTTP y la interoperabilidad Python en modo offline. No usa Friendbot, tokens ni RPC de Testnet. El build WASM especifica Bash para propagar el fallo del compilador a través de la tubería que guarda los tamaños.
+
+En la revisión del fork, GitHub reportó el workflow activo y cero ejecuciones. La consulta de políticas con la cuenta disponible devolvió 403. El propietario o un administrador puede confirmar la política aplicable al fork y habilitar o lanzar CI si corresponde. Después de publicar estos cambios, verificar que la ejecución corresponde al SHA evaluado.
