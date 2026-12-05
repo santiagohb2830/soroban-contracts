@@ -5,3 +5,6 @@ node_modules/
 
 /evidence/testnet-sep-e2e-*.json
 /evidence/testnet-verified-donations-*.json
+.venv/
+__pycache__/
+/evidence/testnet-python-interop-*.json

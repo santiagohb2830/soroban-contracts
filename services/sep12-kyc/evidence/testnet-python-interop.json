@@ -1,0 +1,16 @@
+{
+  "network": "testnet",
+  "stellarSdk": "15.0.0",
+  "recordedAt": "2026-12-05T08:54:18.423299+00:00",
+  "multisigSetupTransaction": "29ee7761c0607cdd42bdc471999e082a9b6eecef592d9c34c018ff17b1fdb18a",
+  "donorAccount": "GAB43RTIURKOQBPDCWFF33NAM2JPLJPXW6QV5RPIEPHVVA2EXLYMDW3D",
+  "organizationAccount": "GBRGURZTPKKTVNDIITWBQUR5SIIBL42O56ULRLA3U2XTFAAVUSK4RAQM",
+  "cosigner": "GB7XFTS5WWBWB76ANCAKUOSX7MWTDGV3MY4LU3MZVVINJUVCGCJ3O7IT",
+  "mediumThreshold": 2,
+  "eachSignerWeight": 1,
+  "donor": "NEEDS_INFO → PROCESSING",
+  "organization": "NEEDS_INFO → PROCESSING",
+  "insufficientSignaturesRejected": true,
+  "multisigAccepted": true,
+  "replayRejected": true
+}
