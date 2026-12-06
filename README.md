@@ -142,6 +142,18 @@ stellar contract invoke --network testnet --send=no --source-account juez \
 # kind Org, status Verified, data_hash, verifier, updated_ledger
 ```
 
+### Filtro de listas restrictivas y dominio de la fundación (6 de diciembre)
+
+Recorrido en vivo en el portal con la cuenta sin wallet [`GAHBEV…UJ4S`](https://stellar.expert/explorer/testnet/account/GAHBEVAA3KHNYISCSLUAFZXERDI4B5USMEKYRFNL63SZOYNNAHHMUJ4S):
+
+| Paso | Resultado | Enlace |
+|---|---|---|
+| `set_options` de la fundación | Su cuenta declara `home_domain` = `semillas-de-paz.onrender.com`, cuyo `stellar.toml` la lista en `ACCOUNTS` | [tx](https://stellar.expert/explorer/testnet/tx/dd9b2873476c6ec5dd8a14abb5b6c8d04a1f871b76aaf4f775c37d9ce68cfee6) |
+| Expediente ficticio 3 con el código de jurado | **Negado** con `409 SCREENING_HIT`: coincidencia por nombre y documento en la lista ficticia de sanciones. Nada se firma | Respuesta del servidor, sin hash |
+| `reject` del verificador del equipo | Tras ver la coincidencia junto al expediente, una persona rechaza | [tx](https://stellar.expert/explorer/testnet/tx/412d7ca777f3b7d496df0f698121f4d866d27af644e43bcbb63e57e01da12e1d) |
+| Corrección con el expediente 1 y código de jurado | `Verified` por el verificador de demo | Portal |
+| `donate` de 2 XLM | Constancia con el sitio oficial de la fundación comprobado | [tx](https://stellar.expert/explorer/testnet/tx/d6206da1d39433f1a91ffda173bfc7a6df4c65ae5c196b8e503324fda55e5d46) |
+
 ### Evidencia previa: instancia compartida del 5 y 6 de diciembre
 
 Ensayo automatizado sobre la instancia anterior. Registro [`CBTT5JDL…FPUS3`](https://stellar.expert/explorer/testnet/contract/CBTT5JDLWVPLRPQQWSTZU2I4AOXEWVQVDGN44RLQL7BGQIOTPJ3FPUS3), donaciones [`CD6VQVPK…CPDZ`](https://stellar.expert/explorer/testnet/contract/CD6VQVPK7GIT3CMNZ2QEZ2KMSOSOQ4MKHSO7FOTZYTKDIXAWMP3XCPDZ), fundación [`GBWCQYDJ…LQV2`](https://stellar.expert/explorer/testnet/account/GBWCQYDJN2WVRNHF5OLZY47FAJVZDOWJL4GFIXTDWAEKIU77SIORLQV2). Datos completos y saldos en [`unified-demo.json`](services/sep12-kyc/evidence/unified-demo.json).

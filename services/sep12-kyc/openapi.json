@@ -438,11 +438,15 @@
                       "additionalProperties": {
                         "type": "string"
                       }
+                    },
+                    "screening": {
+                      "$ref": "#/components/schemas/Screening"
                     }
                   },
                   "required": [
                     "commitment",
-                    "fields"
+                    "fields",
+                    "screening"
                   ],
                   "additionalProperties": false
                 }
@@ -687,7 +691,7 @@
             }
           },
           "409": {
-            "description": "No dossier submitted to Stellar, no Ley 1581 consent, record not Pending, hash mismatch, or an approval already in progress",
+            "description": "No dossier submitted to Stellar, no Ley 1581 consent, record not Pending, hash mismatch, or an approval already in progress. Code SCREENING_HIT when the dossier may match a sanctions or PEP list: a human verifier must decide",
             "content": {
               "application/json": {
                 "schema": {
@@ -1197,6 +1201,9 @@
           },
           "matches": {
             "const": true
+          },
+          "screening": {
+            "$ref": "#/components/schemas/ScreeningSummary"
           }
         },
         "required": [
@@ -1205,7 +1212,96 @@
           "commitment",
           "dataHash",
           "onchain",
-          "matches"
+          "matches",
+          "screening"
+        ]
+      },
+      "ScreeningSummary": {
+        "type": "object",
+        "description": "Sanctions and PEP screening (fictitious lists in this demo). The public profile never lists the hits themselves.",
+        "required": [
+          "provider",
+          "version",
+          "checkedAt",
+          "lists",
+          "clear"
+        ],
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lists": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "clear": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Screening": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ScreeningSummary"
+          },
+          {
+            "type": "object",
+            "required": [
+              "hits"
+            ],
+            "properties": {
+              "hits": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "list",
+                    "listName",
+                    "match"
+                  ],
+                  "properties": {
+                    "list": {
+                      "type": "string"
+                    },
+                    "listName": {
+                      "type": "string"
+                    },
+                    "match": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "name",
+                          "document"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
         ]
       }
     },
