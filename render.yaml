@@ -1,0 +1,49 @@
+services:
+  - type: web
+    name: truway-sep-testnet
+    runtime: node
+    plan: free
+    region: oregon
+    branch: main
+    autoDeployTrigger: commit
+    rootDir: services/sep12-kyc
+    buildCommand: npm ci --ignore-scripts --omit=dev
+    startCommand: npm start
+    healthCheckPath: /.well-known/stellar.toml
+    envVars:
+      - key: NODE_VERSION
+        value: 24.15.0
+      - key: BIND_HOST
+        value: 0.0.0.0
+      - key: TRUST_PROXY
+        value: "1"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: truway-sep-testnet-db
+          property: connectionString
+      - key: PUBLIC_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: IDENTITY_REGISTRY_ID
+        sync: false
+      - key: STELLAR_READ_SOURCE
+        sync: false
+      - key: SEP10_SIGNING_SECRET
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: EXPEDIENT_DATA_KEY
+        sync: false
+  - type: web
+    name: truway-portal-testnet
+    runtime: static
+    branch: main
+    autoDeployTrigger: commit
+    buildCommand: "true"
+    staticPublishPath: ./examples/kyc-web
+databases:
+  - name: truway-sep-testnet-db
+    plan: free
+    region: oregon
+    ipAllowList: []
