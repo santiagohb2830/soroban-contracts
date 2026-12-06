@@ -350,3 +350,4 @@ footer a { color: var(--gris); }
 .card.dark .timeline li { border-color: rgba(255, 255, 255, 0.16); }
 .card.dark .txlink { color: #9fb3ff; }
 .result .timeline { margin-top: 10px; }
+#fix[hidden], #vReview[hidden], #donateCard[hidden] { display: none !important; }
