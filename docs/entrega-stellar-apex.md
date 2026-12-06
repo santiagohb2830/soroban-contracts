@@ -1,4 +1,4 @@
-# Entrega de grupo_sueter en Stellar Apex
+# Entrega de grupo_sueter en Legacy Ledger (Stellar Apex)
 
 ## Datos de la inscripción
 
@@ -8,7 +8,7 @@
 - **Repositorio:** [santiagohb2830/soroban-contracts](https://github.com/santiagohb2830/soroban-contracts).
 - **Demo pública:** [https://truway-kyc-portal.onrender.com](https://truway-kyc-portal.onrender.com), con backend SEP en [https://truway-kyc-api.onrender.com](https://truway-kyc-api.onrender.com/.well-known/stellar.toml).
 - **Contratos en Testnet:** registro `CBYP4E4WI77LUWM6H2PQD7KIFJGBA6A7TRHSERHMYTIOVAPYNIDDXFWB` y donaciones `CACGUSMGPL6K3AI6VH5HA7B7YA4RIAHKMGR5RLJB6IO3ZHU23DZEB4TW`. La fundación receptora es `GCJ7KGW4OB6TJOBBM5GHEPHRZCVMZOTHVERI7GVNCYFK53HGGPSJL3NP`.
-- **Cómo probar:** sección “Pruébalo en 3 minutos” del [README](../README.md#pruébalo-en-3-minutos). Guion del video en [guion-demo.md](guion-demo.md).
+- **Cómo probar:** sección “Pruébalo en 3 minutos” del [README](../README.md#pruébalo-en-3-minutos). En el paso 5, el código de jurado `JURADO-LEGACY-2026` aprueba al instante el KYC de donante con el verificador de demo `GDTGHLVGLFZ4NU4MP3CXDB7RS65IFELDUF65HIZOZBV7PYTKEDE3DZMO`. Guion del video en [guion-demo.md](guion-demo.md).
 
 ## Campos del formulario
 
@@ -26,7 +26,7 @@ Truway KYC/KYB · Donaciones entre identidades verificadas en Stellar
 Donantes y fundaciones se verifican con SEP-10 y SEP-12 sin exponer datos, y Soroban solo transfiere si ambos siguen verificados en el momento de donar.
 ```
 
-### Descripción (≤ 4000, usa 3077)
+### Descripción (≤ 4000, usa 3606)
 
 ```text
 ¿Cómo sabe una fundación quién le dona, y cómo sabe un donante que la fundación es real? Truway responde las dos preguntas en Stellar sin publicar datos personales.
@@ -34,6 +34,8 @@ Donantes y fundaciones se verifican con SEP-10 y SEP-12 sin exponer datos, y Sor
 El donante inicia sesión con SEP-10, desde su wallet Rabet o con una cuenta temporal de Testnet creada en el navegador. El desafío es de un solo uso y respeta el umbral de firmas de la cuenta, incluida la multifirma. Después entrega su expediente por SEP-12, con campos SEP-9 y el consentimiento de la Ley 1581 de 2012. El servidor cifra el expediente con AES-256-GCM, ligado al contrato, la cuenta, el tipo y la revisión, y lo guarda en PostgreSQL. A la cadena solo llega una huella SHA-256 con sal de 32 bytes, que el titular firma en el contrato Soroban identity-registry.
 
 Un verificador nombrado por el administrador revisa el expediente pendiente y aprueba, rechaza o revoca con su propia firma. El contrato le impide decidir sobre su propio registro. El servidor concilia cada estado SEP-12 (ACCEPTED, PROCESSING, NEEDS_INFO o REJECTED, con provided_fields) con el registro en cadena, y falla cerrado si el RPC no responde.
+
+Para que el jurado complete el recorrido sin esperar a nadie, el portal ofrece una aprobación instantánea con el código público JURADO-LEGACY-2026. La firma un verificador de demo aparte, nombrado por el administrador del registro, que solo aprueba el KYC de donante pendiente de quien lo pide, después de comprobar el consentimiento y que el expediente cifrado coincide con la huella en Stellar. Cada aprobación queda en la bitácora y en la cadena como suya. Las fundaciones (KYB) siempre las revisa el verificador del equipo.
 
 La confianza va en los dos sentidos. El KYB de una persona jurídica es público: el portal descarga el perfil de la fundación, recalcula la huella en el navegador con WebCrypto, la compara con la del contrato y valida el NIT con su dígito de verificación DIAN. El contrato verified-donations fija en su constructor el registro, la fundación receptora y el token, y el portal muestra esa configuración leída de la cadena. En cada donación, el contrato consulta en la misma invocación que el donante tenga KYC y la fundación KYB vigentes. Si alguno falta o fue revocado, la donación se rechaza y los saldos no cambian. Si todo está en orden, los XLM van directo a la fundación y el donante puede imprimir un certificado con el hash de la transacción.
 
