@@ -47,22 +47,68 @@
       }
     },
     "identity-registry": {
-      "contract_id": "CCH3E7DYLWERETQ27VDT32ADJVGM7TWHWZOSQCOF3NDFZQLHTH57CEX4",
-      "wasm_hash": "d7080c2349c1488d02c9fc3db934283c3043dd34f1cdc64653469305458a1392",
+      "contract_id": "CBYP4E4WI77LUWM6H2PQD7KIFJGBA6A7TRHSERHMYTIOVAPYNIDDXFWB",
+      "wasm_hash": "d0175f991bddc566cecadc7635109a74a9337a7a9693e9acd0490a4ac64eb7b1",
       "version": "0.1.0",
-      "deployed_at": "2026-12-03",
-      "deployed_by": "team demo instance (admin and verifier keys held by the team)",
-      "admin": "GCEODOBXF5RN45VLBDYIPJBLUX5JKTWOC5ZYOOT7C5YZ3BB5VSVOL4PB",
+      "deployed_at": "2026-12-06",
+      "deployment_tx": "6e141a3d83134d6bffb3e4ce03c046dee2dc03fa3c4b755442395ebe50a84c4d",
+      "from_ledger": 6110724,
+      "deployed_by": "services/sep12-kyc/scripts/testnet-unified.ts (admin signs its own appointment in the constructor)",
+      "admin": "GAP2ZHSAJRL73GYMQSXUFDTV3ADOL2JD7AXY2TK3U3PBTLFVK5W6UL3X",
       "verifiers": [
-        "GDUVGDA5YL5KBNBCPIHRLIZLRGLD6GMMWZRT6SGLBOZOFHMYEQNIVY4A"
+        "GC7RWZSQAOVQM45XAJB45TMX4W3LTRPISN552ZCJL5FZKHJQVMRF7V5P",
+        "GCY6QT7HKTSY6RDHS5Y3FOQL5IFTSBPZAWBPM3FTLLD2V3C2Y3KVOT2B",
+        "GDTGHLVGLFZ4NU4MP3CXDB7RS65IFELDUF65HIZOZBV7PYTKEDE3DZMO"
       ],
+      "verifier_roles": {
+        "GC7RWZSQAOVQM45XAJB45TMX4W3LTRPISN552ZCJL5FZKHJQVMRF7V5P": "Team verifier used by the scripted rehearsal",
+        "GCY6QT7HKTSY6RDHS5Y3FOQL5IFTSBPZAWBPM3FTLLD2V3C2Y3KVOT2B": "Team verifier; a person approves from the portal with Rabet",
+        "GDTGHLVGLFZ4NU4MP3CXDB7RS65IFELDUF65HIZOZBV7PYTKEDE3DZMO": "Demo verifier for judges; the SEP backend signs verify only for the caller's own pending donor KYC (jury code)"
+      },
       "identity_schema": "sep-12-hash/1",
-      "purpose": "KYC/KYB demo used by examples/kyc-web and examples/rabet-kyc. Demo data only.",
+      "purpose": "Final Legacy Ledger KYC/KYB instance used by the public portal. Synthetic data only.",
+      "build_verified": false,
+      "evidence": {
+        "verifier_added": "https://stellar.expert/explorer/testnet/tx/0b8e46dbfeb99053cc33eebf84070941236bc96f0b4713ed351755bf86e6247c",
+        "team_rabet_verifier_added": "https://stellar.expert/explorer/testnet/tx/34db417a1191fbdf6c4d60c274f3190efed72d950a8b3a0d8a6671debe01209d",
+        "demo_verifier_added": "https://stellar.expert/explorer/testnet/tx/8f272be4b9b005a4eb7c85239098f55e44fe1a31d8eb5dd19a867a89a6cb1577"
+      }
+    },
+    "verified-donations": {
+      "contract_id": "CACGUSMGPL6K3AI6VH5HA7B7YA4RIAHKMGR5RLJB6IO3ZHU23DZEB4TW",
+      "wasm_hash": "ff4b07c6e9eb11f74e0f1039fbddf97a895c48c7fb84298fe6567f9866b54b67",
+      "deployed_at": "2026-12-06",
+      "deployment_tx": "3aad6343c966c30f4680d67246aad2ff5a7a213124c2e50dd998ef4d42617d84",
+      "registry": "CBYP4E4WI77LUWM6H2PQD7KIFJGBA6A7TRHSERHMYTIOVAPYNIDDXFWB",
+      "organization": "GCJ7KGW4OB6TJOBBM5GHEPHRZCVMZOTHVERI7GVNCYFK53HGGPSJL3NP",
+      "token": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+      "token_symbol": "XLM",
+      "purpose": "Donations gated on donor KYC and organization KYB in the final instance. The constructor pins registry, organization and token.",
       "build_verified": false
     }
   },
   "demo_instances": {
+    "final_kyc_kyb": {
+      "status": "current",
+      "purpose": "Final Legacy Ledger 2026 KYC/KYB instance behind the public portal and SEP API.",
+      "validated_at": "2026-12-06T17:15:22.268Z",
+      "registry": "CBYP4E4WI77LUWM6H2PQD7KIFJGBA6A7TRHSERHMYTIOVAPYNIDDXFWB",
+      "verified_donations": "CACGUSMGPL6K3AI6VH5HA7B7YA4RIAHKMGR5RLJB6IO3ZHU23DZEB4TW",
+      "organization": "GCJ7KGW4OB6TJOBBM5GHEPHRZCVMZOTHVERI7GVNCYFK53HGGPSJL3NP",
+      "admin": "GAP2ZHSAJRL73GYMQSXUFDTV3ADOL2JD7AXY2TK3U3PBTLFVK5W6UL3X",
+      "verifiers": [
+        "GC7RWZSQAOVQM45XAJB45TMX4W3LTRPISN552ZCJL5FZKHJQVMRF7V5P",
+        "GCY6QT7HKTSY6RDHS5Y3FOQL5IFTSBPZAWBPM3FTLLD2V3C2Y3KVOT2B"
+      ],
+      "demo_verifier": "GDTGHLVGLFZ4NU4MP3CXDB7RS65IFELDUF65HIZOZBV7PYTKEDE3DZMO",
+      "sep10_signing_key": "GC2JL2WRWANWCHDD7N5ZQPZFWQZ3YWTZUC4J3O6KXPSC6CKBGWBFSM7J",
+      "portal_url": "https://truway-kyc-portal.onrender.com",
+      "api_url": "https://truway-kyc-api.onrender.com",
+      "evidence": "services/sep12-kyc/evidence/instancia-final-testnet.json"
+    },
     "unified_kyc_kyb": {
+      "status": "previous",
+      "superseded_by": "final_kyc_kyb",
       "purpose": "Unified Testnet KYC/KYB and native XLM demo with fictional accounts.",
       "source_commit": "511ed051e2b531b24ad470b8fc54a9ba03da83b9",
       "validated_at": "2026-12-06T04:08:39.754Z",
@@ -183,6 +229,22 @@
       "build_verified": false,
       "superseded_by": "CAZSMZXELGYRC65NKXO44MHZ6XYK6AMZDRSTZLTLLX3GPRS4FRKSYNAI",
       "note": "First demo run of scripts/demo-kyc.sh; its keys are on one machine only."
+    },
+    "identity-registry-2026-12-03": {
+      "contract_id": "CCH3E7DYLWERETQ27VDT32ADJVGM7TWHWZOSQCOF3NDFZQLHTH57CEX4",
+      "wasm_hash": "d7080c2349c1488d02c9fc3db934283c3043dd34f1cdc64653469305458a1392",
+      "version": "0.1.0",
+      "deployed_at": "2026-12-03",
+      "deployed_by": "team demo instance (admin and verifier keys held by the team)",
+      "admin": "GCEODOBXF5RN45VLBDYIPJBLUX5JKTWOC5ZYOOT7C5YZ3BB5VSVOL4PB",
+      "verifiers": [
+        "GDUVGDA5YL5KBNBCPIHRLIZLRGLD6GMMWZRT6SGLBOZOFHMYEQNIVY4A"
+      ],
+      "identity_schema": "sep-12-hash/1",
+      "purpose": "KYC/KYB demo used by examples/kyc-web and examples/rabet-kyc. Demo data only.",
+      "build_verified": false,
+      "superseded_by": "CBYP4E4WI77LUWM6H2PQD7KIFJGBA6A7TRHSERHMYTIOVAPYNIDDXFWB",
+      "note": "Previous team instance, used by examples/rabet-kyc before the final Legacy Ledger instance. Do not use for the demo."
     }
   }
 }
