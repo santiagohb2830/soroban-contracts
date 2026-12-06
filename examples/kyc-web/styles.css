@@ -347,3 +347,6 @@ footer a { color: var(--gris); }
 .timeline li.identity_verified b { color: #0f7b4d; }
 .timeline li.identity_rejected b, .timeline li.identity_revoked b { color: #b42318; }
 @media (max-width: 720px) { .timeline li { grid-template-columns: 1fr; } }
+.card.dark .timeline li { border-color: rgba(255, 255, 255, 0.16); }
+.card.dark .txlink { color: #9fb3ff; }
+.result .timeline { margin-top: 10px; }

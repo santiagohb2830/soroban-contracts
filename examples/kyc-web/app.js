@@ -606,6 +606,19 @@ $("anyCheck").onclick = async () => {
         (rec.verifier ? "Verificador " + short(rec.verifier) : "Sin verificador aún")
       : "Esta dirección nunca se ha registrado.";
     out.appendChild(box);
+    if (rec) {
+      const evs = (await addressEvents(addr).catch(() => [])).filter((e) => EVENT_TEXT[e.name]);
+      const ol = document.createElement("ol"); ol.className = "timeline";
+      for (const e of evs) {
+        const li = document.createElement("li"); li.className = "ev " + e.name;
+        const b = document.createElement("b"); b.textContent = EVENT_TEXT[e.name];
+        const m = document.createElement("span"); m.textContent = "Ledger " + e.ledger;
+        const a = document.createElement("a"); a.href = EXPERT + "/tx/" + e.tx; a.target = "_blank"; a.rel = "noopener";
+        a.className = "txlink"; a.textContent = "tx " + e.tx.slice(0, 10) + "…";
+        li.append(b, m, a); ol.appendChild(li);
+      }
+      if (evs.length) out.appendChild(ol);
+    }
   } catch (e) { out.innerHTML = '<div class="msg on bad"></div>'; out.firstChild.textContent = explain(e); }
   finally { busy(btn, false); }
 };
