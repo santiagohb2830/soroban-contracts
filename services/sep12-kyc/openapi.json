@@ -3,7 +3,7 @@
   "info": {
     "title": "Truway KYC/KYB demo API",
     "version": "0.1.0-draft",
-    "description": "Design only. Testnet and synthetic fixtures. SEP-10 for funded classic G accounts, SEP-12 customer read/upsert/delete, and separately named Truway integration endpoints."
+    "description": "Design only. Testnet and synthetic fixtures. SEP-10 for funded classic G accounts, SEP-12 customer read/upsert/delete, and separately named Truway integration endpoints. Also: Habeas Data consent (Ley 1581 de 2012), a hash-chained verifier access log and a public, browser-verifiable KYB profile."
   },
   "servers": [
     {
@@ -36,7 +36,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Served with Access-Control-Allow-Origin: *. Includes a [DOCUMENTATION] table with ORG_NAME, ORG_URL (PUBLIC_PORTAL_URL or PUBLIC_URL) and ORG_DESCRIPTION."
       }
     },
     "/auth": {
@@ -162,7 +163,14 @@
             "name": "lang",
             "in": "query",
             "required": false,
-            "schema": { "type": "string", "enum": ["en", "es"], "default": "en" }
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "es"
+              ],
+              "default": "en"
+            }
           }
         ],
         "responses": {
@@ -351,7 +359,7 @@
       "get": {
         "operationId": "getReview",
         "summary": "Truway extension to read a synthetic dossier before review",
-        "description": "Requires a valid SEP-10 session plus a server-side check that the caller is an active verifier for the configured registry.",
+        "description": "Requires a valid SEP-10 session plus a server-side check that the caller is an active verifier for the configured registry. Every successful read appends an entry to the hash-chained access log before the dossier is returned; if the append fails the response is 503.",
         "security": [
           {
             "sep10Jwt": []
@@ -405,6 +413,109 @@
           },
           "409": {
             "$ref": "#/components/responses/E409"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        }
+      }
+    },
+    "/demo/audit": {
+      "get": {
+        "operationId": "getAccessLog",
+        "summary": "Truway extension: hash-chained log of verifier reads",
+        "description": "Verifiers receive every entry for the configured registry. Any other account receives only entries where account equals the caller. chainValid is recomputed server-side over the whole registry chain: hash = sha256_hex(prevHash + JSON.stringify({account, at, contractId, verifier})), first prevHash is 64 zeros.",
+        "security": [
+          {
+            "sep10Jwt": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Access log",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "scope": {
+                      "type": "string",
+                      "enum": [
+                        "contract",
+                        "account"
+                      ]
+                    },
+                    "contractId": {
+                      "type": "string"
+                    },
+                    "algorithm": {
+                      "type": "string"
+                    },
+                    "entries": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AccessEntry"
+                      }
+                    },
+                    "chainValid": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "scope",
+                    "contractId",
+                    "algorithm",
+                    "entries",
+                    "chainValid"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        }
+      }
+    },
+    "/organizations/{account}": {
+      "get": {
+        "operationId": "getOrganization",
+        "summary": "Public, verifiable foundation (KYB) profile",
+        "description": "No authentication. Served with Access-Control-Allow-Origin: *. Returned only when the on-chain record is kind Org, status Verified and its data_hash equals the commitment recomputed from the stored dossier. Data of legal entities only; donor dossiers are never public.",
+        "parameters": [
+          {
+            "name": "account",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Address"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Verified organization",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationProfile"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
           },
           "503": {
             "$ref": "#/components/responses/E503"
@@ -541,6 +652,19 @@
           "organization.registered_address": {
             "type": "string",
             "maxLength": 256
+          },
+          "consent_ley_1581": {
+            "description": "Optional Habeas Data consent (Colombian Law 1581 of 2012). Only true is accepted. Stored as a timestamp outside the dossier commitment.",
+            "oneOf": [
+              {
+                "type": "string",
+                "const": "true"
+              },
+              {
+                "type": "boolean",
+                "const": true
+              }
+            ]
           }
         },
         "required": [],
@@ -564,33 +688,32 @@
           "fields": {
             "type": "object",
             "additionalProperties": {
-              "type": "object",
-              "properties": {
-                "type": {
-                  "const": "string"
-                },
-                "description": {
-                  "type": "string"
-                },
-                "optional": {
-                  "type": "boolean"
-                }
-              },
-              "required": [
-                "type",
-                "description"
-              ],
-              "additionalProperties": false
+              "$ref": "#/components/schemas/FieldRequirement"
             }
           },
           "message": {
             "type": "string"
+          },
+          "provided_fields": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ProvidedField"
+            }
+          },
+          "consent_at": {
+            "description": "Truway extension. Time of the first Ley 1581 consent, or null.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
           }
         },
         "required": [
           "status"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "REJECTED is returned when the linked on-chain record is Rejected or Revoked; a corrected PUT /customer is still accepted. Optional consent_ley_1581 appears in fields until consent is given."
       },
       "Commitment": {
         "type": "object",
@@ -644,6 +767,223 @@
           "linked"
         ],
         "additionalProperties": false
+      },
+      "FieldRequirement": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "const": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "optional": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "type",
+          "description",
+          "optional"
+        ],
+        "additionalProperties": false
+      },
+      "ProvidedField": {
+        "type": "object",
+        "description": "SEP-12 provided_fields entry. Never includes the submitted value.",
+        "properties": {
+          "type": {
+            "const": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "optional": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACCEPTED",
+              "PROCESSING",
+              "REJECTED"
+            ]
+          },
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "description",
+          "optional",
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "AccessEntry": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "verifier": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "account": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "prevHash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": [
+          "at",
+          "verifier",
+          "account",
+          "prevHash",
+          "hash"
+        ],
+        "additionalProperties": false
+      },
+      "OrganizationProfile": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "fields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "organization.* SEP-9 fields, keys sorted"
+          },
+          "commitment": {
+            "type": "object",
+            "description": "Everything needed to recompute dataHash in a browser with WebCrypto SHA-256.",
+            "properties": {
+              "scheme": {
+                "const": "truway-sep12-v1"
+              },
+              "algorithm": {
+                "type": "string"
+              },
+              "encoding": {
+                "const": "utf-8"
+              },
+              "contractId": {
+                "type": "string"
+              },
+              "account": {
+                "$ref": "#/components/schemas/Address"
+              },
+              "kind": {
+                "const": "organization"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "salt": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "saltEncoding": {
+                "type": "string"
+              },
+              "fields": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "preimage": {
+                "type": "string",
+                "description": "JSON.stringify([scheme, contractId, account, kind, revision, salt, JSON.stringify(fields)])"
+              }
+            },
+            "required": [
+              "scheme",
+              "algorithm",
+              "encoding",
+              "contractId",
+              "account",
+              "kind",
+              "revision",
+              "salt",
+              "fields",
+              "preimage"
+            ]
+          },
+          "dataHash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "onchain": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "const": "Verified"
+              },
+              "dataHash": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "verifier": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Address"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "updatedLedger": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "status",
+              "dataHash",
+              "verifier",
+              "updatedLedger"
+            ]
+          },
+          "matches": {
+            "const": true
+          }
+        },
+        "required": [
+          "account",
+          "fields",
+          "commitment",
+          "dataHash",
+          "onchain",
+          "matches"
+        ]
       }
     },
     "responses": {

@@ -23,7 +23,9 @@ datos de demo en `.data/postgres`. Ambos archivos/directorios se excluyen de Git
 `.env` para descifrar los datos después de reiniciar.
 
 Para usar PostgreSQL por red, copia `env.example` a `.env`, desactiva
-`DEMO_DB_DIR` y configura `DATABASE_URL`. El arranque aplica una migración idempotente.
+`DEMO_DB_DIR` y configura `DATABASE_URL`. Cada arranque (PostgreSQL o PGlite) aplica en orden
+las migraciones idempotentes de `migrations/` mediante `src/migrate.ts`: `001-init.sql` y
+`002-consent-audit.sql` (columna `consent_at` y bitácora de accesos).
 
 ## Comprobar Rabet
 
@@ -59,12 +61,55 @@ El [OpenAPI del servicio](openapi.json) define respuestas y transporte. Secuenci
    el control debe detectarlo antes de pedir la firma.
 4. Consultar el estado con `GET /customer?id=…`. `ACCEPTED` exige un registro `Verified`
    cuya cuenta, tipo y huella coinciden. Rechazo o revocación de la revisión enlazada se
-   presentan como `NEEDS_INFO` para permitir corrección y reenvío.
+   presentan como `REJECTED` con `message` (en/es) que indica cuál de los dos ocurrió; el
+   `PUT /customer` con datos corregidos sigue aceptado y crea una revisión nueva. Cada entrada
+   de `fields` incluye `optional`, y `provided_fields` informa por campo `PROCESSING`,
+   `ACCEPTED` o `REJECTED` (con `error`) sin devolver valores.
 5. Para revisar, la wallet verificadora inicia su propia sesión y llama a
    `GET /demo/reviews/{account}`. Solo recibe el expediente ficticio que coincide con una
    solicitud pendiente. Firma la decisión vía el flujo Soroban existente. Comprobar otra vez
    el estado justo antes de presentar la firma. El contrato actual no vincula esa decisión
    a una revisión concreta, así que también hay que volver a leer después de confirmarla.
+
+### Consentimiento Ley 1581 de 2012 (Habeas Data)
+
+`consent_ley_1581` es un campo opcional (`choices: ["true"]`). `PUT /customer` acepta `"true"` o
+`true` y guarda la hora del primer consentimiento en `customers.consent_at`, fuera del sobre cifrado
+y fuera del compromiso, así que las huellas on-chain existentes no cambian. `GET /customer` lo
+devuelve como `consent_at` (ISO 8601 o `null`).
+
+### Bitácora de accesos del verificador
+
+Cada lectura exitosa de `GET /demo/reviews/{account}` añade una fila a `verifier_access_log`
+antes de entregar el expediente; si no se puede escribir, responde 503. Cada fila guarda
+`at`, `verifier`, `account`, `prev_hash` y
+`hash = sha256_hex(prev_hash + JSON.stringify({account, at, contractId, verifier}))` (la primera
+usa 64 ceros). `GET /demo/audit` (JWT SEP-10) devuelve todas las entradas del contrato a un
+verificador on-chain y, a cualquier otra cuenta, solo las suyas («quién consultó mis datos»),
+con `chainValid` recalculado en el servidor.
+
+### Perfil público verificable de fundaciones
+
+`GET /organizations/{account}` no requiere autenticación y responde con
+`Access-Control-Allow-Origin: *`. Solo devuelve datos si el registro on-chain es `Org`,
+`Verified` y su `data_hash` coincide con el compromiso recalculado; si no, 404. Los datos de una
+persona jurídica no son datos personales; los expedientes de donantes nunca se publican.
+
+El navegador puede recomputar la huella con WebCrypto usando solo `commitment`:
+
+```js
+const c = profile.commitment;
+const preimage = JSON.stringify([c.scheme, c.contractId, c.account, c.kind, c.revision, c.salt,
+  JSON.stringify(c.fields)]);             // c.fields ya viene con claves ordenadas
+const bytes = new TextEncoder().encode(preimage);   // UTF-8
+const hex = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))]
+  .map((b) => b.toString(16).padStart(2, "0")).join("");
+// hex === profile.onchain.dataHash
+```
+
+`revision` es un número JSON, `salt` es el texto hexadecimal de 64 caracteres usado tal cual y
+el último elemento es la cadena JSON de los campos (claves ordenadas por unidades UTF-16).
+`commitment.preimage` trae la cadena exacta para depurar.
 
 Para corregir, la segunda fixture de cada tipo cambia únicamente el número del documento o el
 NIT. El PUT conserva el ID y genera una revisión nueva, excepto cuando los campos repetidos son
@@ -93,7 +138,8 @@ GitHub. Para recrear el servicio en otro workspace:
    `CORS_ORIGINS` con sus orígenes exactos separados por comas. Mantén las tres claves de
    servicio separadas y estables entre reinicios. Deja ausentes `DEMO_DB_DIR` y `RABET_PROBE`.
 4. Configura la comprobación HTTP con `/.well-known/stellar.toml`. Verifica que el TOML publique
-   el dominio correcto y las URLs HTTPS. Prueba el flujo con los datos sintéticos.
+   el dominio correcto, las URLs HTTPS y la tabla `[DOCUMENTATION]` (`ORG_URL` toma
+   `PUBLIC_PORTAL_URL` si está definida). Prueba el flujo con los datos sintéticos.
 5. Antes del pitch, abre el servicio con tiempo para que arranque tras la inactividad y prepara
    también la versión local. El almacenamiento del Web Service es efímero.
    [Límites de Render Free](https://render.com/docs/free)

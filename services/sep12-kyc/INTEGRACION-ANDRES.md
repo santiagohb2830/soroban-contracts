@@ -47,7 +47,7 @@ reemplazar los ejemplos locales por los orígenes HTTPS aprobados.
 | `PROCESSING` y `linked: false` | Expediente guardado. Falta confirmar el registro en Stellar. |
 | `PROCESSING`, `linked: true` y `chainStatus: Pending` | Solicitud pendiente de verificación. |
 | `ACCEPTED` y `chainStatus: Verified` | Identidad verificada. |
-| `NEEDS_INFO` y `chainStatus: Revoked` o `Rejected` | Revocada o rechazada. Corrige el expediente y vuelve a enviarlo si corresponde. |
+| `REJECTED` y `chainStatus: Revoked` o `Rejected` | Revocada o rechazada (`message` lo indica). Corrige el expediente y vuelve a enviarlo con `PUT /customer`. |
 | `409` o huella distinta para un registro activo | La revisión o el contrato no coincide. Recarga antes de pedir una firma. |
 | `503` | No pudimos comprobar Stellar. Reintenta sin inferir que la solicitud está verificada. |
 
