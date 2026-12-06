@@ -459,6 +459,8 @@ $("submit").onclick = async () => {
 
 // ---- 05 Status, verifier panel and public lookup ----
 const LABELS = { Pending: "PENDIENTE", Verified: "VERIFICADA", Rejected: "RECHAZADA", Revoked: "REVOCADA" };
+// "KYB verificado", like the badges of the donation card.
+const BADGE_TEXT = { Pending: "pendiente", Verified: "verificado", Rejected: "rechazado", Revoked: "revocado" };
 function paintStatus(el, rec, kindEl) {
   const s = rec ? rec.status : null;
   el.className = "status " + (s || ""); void el.offsetWidth; el.classList.add("flash");
@@ -492,6 +494,9 @@ function combined(api, rec) {
   if (api.status === "PROCESSING") return ["info", "Expediente guardado. Falta confirmar el registro en Stellar (paso 4)."];
   return null;
 }
+// SEP-12 statuses in plain Spanish, keeping the standard name visible.
+const SEP12_TEXT = { NEEDS_INFO: "Faltan datos (NEEDS_INFO)", PROCESSING: "En revisión (PROCESSING)",
+  ACCEPTED: "Aceptado (ACCEPTED)", REJECTED: "Rechazado (REJECTED)" };
 const hexOf = (bytes) => Array.from(bytes || [], (b) => b.toString(16).padStart(2, "0")).join("");
 $("check").onclick = async () => {
   if (!st.account) return;
@@ -520,7 +525,7 @@ $("check").onclick = async () => {
         else if (e.status !== 401) msg("msg5", explain(e), "bad");
       }
     }
-    $("apiStatus").textContent = api ? api.status : st.customerId ? "sin consultar" : "sin expediente";
+    $("apiStatus").textContent = api ? (SEP12_TEXT[api.status] || api.status) : st.customerId ? "sin consultar" : "sin expediente";
     // provided_fields (SEP-12): names and review state only, never the values.
     const provided = api && api.provided_fields ? Object.keys(api.provided_fields) : [];
     $("apiFields").textContent = provided.length
@@ -839,7 +844,7 @@ async function buildTrust(account, cfg) {
       : "No pudimos consultar el perfil público (" + explain(prof && prof.error) + "). El estado en Stellar sigue siendo válido.");
   }
   const statusBadge = el("span", "badge " + (verified ? "ok" : rec ? "warn" : "bad"),
-    rec ? (rec.kind === "Org" ? "KYB " : "KYC ") + (LABELS[rec.status] || rec.status).toLowerCase() : "Sin registro en Stellar");
+    rec ? (rec.kind === "Org" ? "KYB " : "KYC ") + (BADGE_TEXT[rec.status] || rec.status) : "Sin registro en Stellar");
   rows.push(["Estado en Stellar", statusBadge]);
   rows.push(["Verificador", rec && rec.verifier ? link(EXPERT + "/account/" + rec.verifier, short(rec.verifier)) : "—"]);
   rows.push(["Último cambio", rec && rec.updated_ledger ? link(EXPERT + "/ledger/" + rec.updated_ledger, "Ledger " + rec.updated_ledger) : "—"]);
@@ -1062,6 +1067,9 @@ $("anyCheck").onclick = async () => {
   finally { busy(btn, false); }
 };
 $("anyAddr").addEventListener("keydown", (e) => { if (e.key === "Enter") $("anyCheck").click(); });
+// One click to the verified foundation, so nobody has to copy an address.
+$("tryOrgRow").hidden = !CONFIG_ORG;
+$("tryOrg").onclick = async () => { $("anyAddr").value = await recipient() || CONFIG_ORG; $("anyCheck").click(); };
 
 addEventListener("resize", placeIndicator);
 

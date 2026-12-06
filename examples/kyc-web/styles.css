@@ -222,7 +222,7 @@ dl.sum dt { color: var(--gris); }
 .status.Rejected, .status.Revoked { background: var(--bad-bg); } .status.Rejected b, .status.Revoked b { color: var(--bad); }
 .status.flash { animation: pop .5s var(--spring); }
 .mine-body { display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: center; }
-.entity { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; margin: 0 0 6px; color: var(--tinta); }
+.entity, .card .entity { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; margin: 0 0 6px; color: var(--tinta); }
 .meta { font-size: 13.5px; color: var(--gris); margin: 0 0 4px; }
 .seal { width: 150px; text-align: center; display: none; }
 .seal.on { display: block; }
