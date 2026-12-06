@@ -11,11 +11,11 @@ import { Keypair, Networks, Transaction, TransactionBuilder, WebAuth, rpc, Sorob
 import { SignJWT, decodeJwt } from "jose";
 import { createApp } from "../src/app.ts";
 import { loadConfig } from "../src/config.ts";
+import { migrate } from "../src/migrate.ts";
 import type { SignerPolicy } from "../src/sep10.ts";
 import { stellarReaders, type ChainRecord, type Registry } from "../src/stellar-registry.ts";
 import { Store, type Database } from "../src/store.ts";
 
-const schema = await readFile(new URL("../migrations/001-init.sql", import.meta.url), "utf8");
 const samples = JSON.parse(await readFile(new URL("../fixtures/synthetic.json", import.meta.url), "utf8")) as {
   donor: Record<string, string>[]; organization: Record<string, string>[];
 };
@@ -36,7 +36,7 @@ const config = loadConfig({
 });
 
 async function setup(db = new PGlite(), registryOverride?: Registry) {
-  await db.exec(schema);
+  await migrate((sql) => db.exec(sql));
   const sql: Database = { query: (text, params) => db.query(text, params) };
   const store = new Store(sql, config.contractId);
   const records = new Map<string, ChainRecord>();
@@ -290,7 +290,7 @@ test("Reconciles matching on-chain submissions, denies wrong commitments and all
   ctx.records.get(account)!.kind = "organization";
   assert.equal(await status(), "PROCESSING");
   ctx.records.set(account, { kind: "donor", status: "Revoked", hash: commitment.dataHash });
-  assert.equal(await status(), "NEEDS_INFO");
+  assert.equal(await status(), "REJECTED");
   assert.equal((await ctx.call("/customer", "PUT", tokenA, { type: "organization", ...samples.organization[0] })).status, 409);
   assert.equal((await ctx.call("/customer", "PUT", tokenA, { type: "donor", ...samples.donor[1] })).status, 202);
   const next = await (await ctx.call(path, "GET", tokenA)).json();
@@ -340,7 +340,10 @@ test("SEP-12 lang preserves SEP-9 field names and defaults to English", async (t
     const english = await en.json();
     const spanish = await es.json();
     assert.equal(spanish.status, "NEEDS_INFO");
-    assert.deepEqual(Object.keys(spanish.fields).sort(), Object.keys(samples[kind][0]).sort());
+    const required = Object.keys(spanish.fields).filter((name) => spanish.fields[name].optional === false);
+    assert.deepEqual(required.sort(), Object.keys(samples[kind][0]).sort());
+    assert.deepEqual(spanish.fields.consent_ley_1581.choices, ["true"]);
+    assert.equal(spanish.fields.consent_ley_1581.optional, true);
     for (const name of Object.keys(english.fields)) {
       assert.equal(spanish.fields[name].type, "string");
       assert.notEqual(spanish.fields[name].description, english.fields[name].description);
@@ -488,4 +491,214 @@ test("Ciphertext tampering cannot inherit an otherwise verified ledger record", 
     assert.equal(failure.status, 503);
     assert.equal((await failure.json()).code, "SERVICE_UNAVAILABLE");
   }
+});
+
+async function submitted(ctx: Awaited<ReturnType<typeof setup>>, key: Keypair, kind: "donor" | "organization", body: Record<string, unknown> = {}) {
+  const token = await ctx.login(key);
+  const saved = await ctx.call("/customer", "PUT", token, { type: kind, ...samples[kind][0], ...body });
+  assert.equal(saved.status, 202);
+  const { id } = await saved.json();
+  const { dataHash } = await (await ctx.call(`/demo/customer/commitment?id=${id}`, "GET", token)).json();
+  return { token, id, dataHash: dataHash as string };
+}
+
+test("SEP-12 reports REJECTED for rejected or revoked records with per-field status and allows resubmission", async (t) => {
+  const ctx = await fixture(t);
+  const account = alice.publicKey();
+  const { token, dataHash } = await submitted(ctx, alice, "donor");
+  const get = async (lang = "en") => (await ctx.call(`/customer?lang=${lang}`, "GET", token)).json();
+
+  const draft = await get();
+  assert.equal(draft.status, "PROCESSING");
+  assert.deepEqual(Object.keys(draft.fields), ["consent_ley_1581"]);
+  assert.deepEqual(Object.keys(draft.provided_fields).sort(), Object.keys(samples.donor[0]).sort());
+  for (const field of Object.values(draft.provided_fields) as Record<string, unknown>[]) {
+    assert.equal(field.status, "PROCESSING");
+    assert.equal(field.optional, false);
+    assert.ok(!("value" in field));
+  }
+  assert.ok(!JSON.stringify(draft).includes(samples.donor[0].id_number));
+
+  ctx.records.set(account, { kind: "donor", status: "Verified", hash: dataHash });
+  const accepted = await get();
+  assert.equal(accepted.status, "ACCEPTED");
+  assert.ok(Object.values(accepted.provided_fields).every((field) => (field as { status: string }).status === "ACCEPTED"));
+
+  for (const [status, en, es] of [["Rejected", /rejected/, /rechazada/], ["Revoked", /revoked/, /revocada/]] as const) {
+    ctx.records.set(account, { kind: "donor", status, hash: dataHash });
+    const english = await get();
+    const spanish = await get("es");
+    assert.equal(english.status, "REJECTED");
+    assert.equal(spanish.status, "REJECTED");
+    assert.match(english.message, en);
+    assert.match(spanish.message, es);
+    for (const field of Object.values(english.provided_fields) as Record<string, unknown>[]) {
+      assert.equal(field.status, "REJECTED");
+      assert.equal(field.error, english.message);
+    }
+  }
+  const resubmitted = await ctx.call("/customer", "PUT", token, { type: "donor", ...samples.donor[1] });
+  assert.equal(resubmitted.status, 202);
+  const after = await get();
+  assert.equal(after.status, "PROCESSING");
+  assert.match(after.message, /does not match/);
+});
+
+test("Habeas Data consent is optional, validated, timestamped outside the commitment and survives migrations", async (t) => {
+  const root = resolve(tmpdir());
+  const dir = await mkdtemp(join(root, "truway-sep-test-"));
+  t.after(async () => {
+    assert.ok(resolve(dir).startsWith(join(root, "truway-sep-test-")) && resolve(dir).startsWith(root + sep));
+    await rm(dir, { recursive: true, force: true });
+  });
+  // A database created with only the first migration keeps its row and hash after 002 runs.
+  const legacy = new PGlite(join(dir, "pg"));
+  await legacy.exec(await readFile(new URL("../migrations/001-init.sql", import.meta.url), "utf8"));
+  await legacy.close();
+  const ctx = await setup(new PGlite(join(dir, "pg")));
+  t.after(() => ctx.close());
+  await migrate((sql) => ctx.db.exec(sql)); // Idempotent on every start.
+
+  const token = await ctx.login(alice);
+  for (const value of [false, "false", "yes", ""]) {
+    const denied = await ctx.call("/customer", "PUT", token, { type: "donor", ...samples.donor[0], consent_ley_1581: value });
+    assert.equal(denied.status, 400);
+  }
+  const { id, dataHash } = await submitted(ctx, alice, "donor");
+  const before = await (await ctx.call("/customer", "GET", token)).json();
+  assert.equal(before.consent_at, null);
+  assert.equal(before.fields.consent_ley_1581.optional, true);
+
+  const form = await fetch(ctx.base + "/customer", {
+    method: "PUT", headers: { Authorization: `Bearer ${token}` },
+    body: new URLSearchParams({ type: "donor", ...samples.donor[0], consent_ley_1581: "true" }),
+  });
+  assert.equal(form.status, 202);
+  assert.equal((await form.json()).id, id);
+  const after = await (await ctx.call("/customer?lang=es", "GET", token)).json();
+  assert.ok(!Number.isNaN(Date.parse(after.consent_at)));
+  assert.ok(!after.fields);
+  assert.equal(after.provided_fields.consent_ley_1581.status, "ACCEPTED");
+  const commitment = await (await ctx.call(`/demo/customer/commitment?id=${id}`, "GET", token)).json();
+  assert.equal(commitment.dataHash, dataHash);
+  assert.equal(commitment.revision, 1);
+
+  // The first consent time is kept, also while an on-chain submission is pending.
+  ctx.records.set(alice.publicKey(), { kind: "donor", status: "Pending", hash: dataHash });
+  assert.equal((await ctx.call("/customer", "PUT", token, { consent_ley_1581: true })).status, 202);
+  assert.equal((await (await ctx.call("/customer", "GET", token)).json()).consent_at, after.consent_at);
+  const { rows } = await ctx.db.query<{ encrypted: object }>("SELECT encrypted FROM customers");
+  assert.ok(!JSON.stringify(rows).includes("consent"));
+
+  const fresh = await submitted(ctx, bob, "organization", { consent_ley_1581: true });
+  const org = await (await ctx.call("/customer", "GET", fresh.token)).json();
+  assert.ok(org.consent_at);
+});
+
+test("Verifier reads append a hash-chained access log visible to verifiers and to the data owner", async (t) => {
+  const ctx = await fixture(t);
+  const account = alice.publicKey();
+  const tokenV = await ctx.login(verifier);
+  const tokenB = await ctx.login(bob);
+  const { token: tokenA, dataHash } = await submitted(ctx, alice, "donor");
+  const audit = async (token: string) => {
+    const res = await ctx.call("/demo/audit", "GET", token);
+    assert.equal(res.status, 200);
+    return res.json();
+  };
+  assert.equal((await ctx.call("/demo/audit")).status, 401);
+  assert.deepEqual((await audit(tokenA)).entries, []);
+
+  // Denied or conflicting reads are not logged.
+  assert.equal((await ctx.call(`/demo/reviews/${account}`, "GET", tokenV)).status, 409);
+  ctx.records.set(account, { kind: "donor", status: "Pending", hash: dataHash });
+  assert.equal((await ctx.call(`/demo/reviews/${account}`, "GET", tokenB)).status, 403);
+  assert.equal((await audit(tokenV)).entries.length, 0);
+
+  const reads = await Promise.all(Array.from({ length: 4 }, () => ctx.call(`/demo/reviews/${account}`, "GET", tokenV)));
+  assert.ok(reads.every((res) => res.status === 200));
+  const all = await audit(tokenV);
+  assert.equal(all.scope, "contract");
+  assert.equal(all.chainValid, true);
+  assert.equal(all.entries.length, 4);
+  assert.equal(all.entries[0].prevHash, "0".repeat(64));
+  for (const [i, entry] of all.entries.entries()) {
+    assert.equal(entry.verifier, verifier.publicKey());
+    assert.equal(entry.account, account);
+    if (i) assert.equal(entry.prevHash, all.entries[i - 1].hash);
+    const canonical = JSON.stringify({ account: entry.account, at: entry.at, contractId: registryId, verifier: entry.verifier });
+    const digest = Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(entry.prevHash + canonical)));
+    assert.equal(digest.toString("hex"), entry.hash);
+  }
+  const own = await audit(tokenA);
+  assert.equal(own.scope, "account");
+  assert.deepEqual(own.entries, all.entries);
+  assert.deepEqual((await audit(tokenB)).entries, []);
+
+  await ctx.db.query("UPDATE verifier_access_log SET at = at + INTERVAL '1 second' WHERE seq = (SELECT MIN(seq) FROM verifier_access_log)");
+  assert.equal((await audit(tokenA)).chainValid, false);
+
+  // Without a log entry the verifier does not receive the dossier.
+  t.mock.method(console, "error", () => {});
+  t.mock.method(ctx.store, "appendAccess", async () => { throw new Error("disk full"); });
+  const failed = await ctx.call(`/demo/reviews/${account}`, "GET", tokenV);
+  assert.equal(failed.status, 503);
+  assert.ok(!(await failed.text()).includes(samples.donor[0].id_number));
+});
+
+test("Public organization profile is served only for a verified KYB whose commitment recomputes in WebCrypto", async (t) => {
+  const ctx = await fixture(t);
+  const account = bob.publicKey();
+  const path = `/organizations/${account}`;
+  assert.equal((await ctx.call("/organizations/not-an-account")).status, 404);
+  assert.equal((await ctx.call(path)).status, 404);
+  const { dataHash } = await submitted(ctx, bob, "organization");
+  for (const status of ["Pending", "Rejected", "Revoked"] as const) {
+    ctx.records.set(account, { kind: "organization", status, hash: dataHash });
+    const hidden = await ctx.call(path);
+    assert.equal(hidden.status, 404);
+    assert.ok((await hidden.json()).error);
+  }
+  ctx.records.set(account, { kind: "organization", status: "Verified", hash: "f".repeat(64) });
+  assert.equal((await ctx.call(path)).status, 404);
+  const donor = await submitted(ctx, alice, "donor");
+  ctx.records.set(alice.publicKey(), { kind: "donor", status: "Verified", hash: donor.dataHash });
+  assert.equal((await ctx.call(`/organizations/${alice.publicKey()}`)).status, 404);
+
+  ctx.records.set(account, { kind: "organization", status: "Verified", hash: dataHash, verifier: verifier.publicKey(), updatedLedger: 123 });
+  const res = await fetch(ctx.base + path, { headers: { Origin: "https://third-party.example" } });
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("access-control-allow-origin"), "*");
+  const profile = await res.json();
+  assert.equal(profile.account, account);
+  assert.deepEqual(profile.fields, samples.organization[0]);
+  assert.deepEqual(Object.keys(profile.fields), Object.keys(samples.organization[0]).sort());
+  assert.equal(profile.matches, true);
+  assert.equal(profile.dataHash, dataHash);
+  assert.deepEqual(profile.onchain, { status: "Verified", dataHash, verifier: verifier.publicKey(), updatedLedger: 123 });
+  const c = profile.commitment;
+  assert.equal(c.scheme, "truway-sep12-v1");
+  assert.equal(c.contractId, registryId);
+  assert.equal(c.kind, "organization");
+  assert.match(c.salt, /^[a-f0-9]{64}$/);
+  // Recompute exactly as a browser would, from the published parts only.
+  const preimage = JSON.stringify([c.scheme, c.contractId, c.account, c.kind, c.revision, c.salt, JSON.stringify(c.fields)]);
+  assert.equal(preimage, c.preimage);
+  const digest = Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(preimage))).toString("hex");
+  assert.equal(digest, profile.onchain.dataHash);
+});
+
+test("stellar.toml publishes SEP-1 documentation with the portal URL", async (t) => {
+  const ctx = await fixture(t);
+  const text = await (await ctx.call("/.well-known/stellar.toml")).text();
+  assert.match(text, /\n\[DOCUMENTATION\]\n/);
+  assert.match(text, /ORG_NAME = "Truway · Portal de identidad \(Legacy Ledger\)"/);
+  assert.match(text, /ORG_URL = "http:\/\/localhost:8787"/);
+  assert.match(text, /ORG_DESCRIPTION = ".+"/);
+  assert.ok(text.indexOf("KYC_SERVER") < text.indexOf("[DOCUMENTATION]"));
+  const portal = loadConfig({ DATABASE_URL: "postgresql://unused", PUBLIC_URL: "https://kyc.example",
+    SEP10_SIGNING_SECRET: Keypair.random().secret(), JWT_SECRET: randomBytes(32).toString("base64"),
+    EXPEDIENT_DATA_KEY: randomBytes(32).toString("base64"), IDENTITY_REGISTRY_ID: registryId,
+    STELLAR_READ_SOURCE: reader.publicKey(), PUBLIC_PORTAL_URL: "https://portal.example/kyc" });
+  assert.equal(portal.portalUrl, "https://portal.example/kyc");
 });
