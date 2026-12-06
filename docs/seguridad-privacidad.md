@@ -13,6 +13,7 @@ datos ficticios.
 | Donante (titular KYC) | Iniciar sesión con SEP-10, crear, leer, corregir y borrar su expediente, firmar `submit_kyc` y `donate`, ver quién leyó sus datos. |
 | Fundación (titular KYB) | Lo mismo con `submit_kyb`. Su perfil KYB verificado es público. |
 | Verificador | Cuenta nombrada en el registro. Lee expedientes pendientes y firma `verify`, `reject` o `revoke`. |
+| Verificador de demo para jurados | Cuenta verificadora aparte cuya clave guarda el servidor. Solo firma `verify` sobre el KYC de donante pendiente de quien presenta el código de jurado con su propio JWT. Ver [la sección dedicada](#verificador-de-demo-para-jurados). |
 | Administrador del registro | Nombra y retira verificadores. No decide expedientes. |
 | Operador del servidor | El equipo. Controla el despliegue, las variables de entorno y la base de datos. |
 | Lector público | Cualquiera. Lee el registro, los eventos y el perfil de una fundación verificada. |
@@ -23,7 +24,7 @@ datos ficticios.
 1. Campos del expediente: nombre, documento, correo; razón social, NIT, matrícula y dirección.
 2. Huella en cadena (`data_hash`) y su sal.
 3. Secretos del servidor: `EXPEDIENT_DATA_KEY`, `SEP10_SIGNING_SECRET` y `JWT_SECRET`, distintos entre sí y validados al arrancar.
-4. Claves del administrador y del verificador.
+4. Claves del administrador y de los verificadores, incluida `DEMO_VERIFIER_SECRET` del verificador de demo.
 5. Saldo del donante y destino de la donación.
 6. Integridad del estado de identidad y de la bitácora de accesos.
 
@@ -46,8 +47,28 @@ datos ficticios.
 | Fundación falsa | El perfil KYB público solo se sirve si el registro dice `Verified` y la huella se recalcula. El navegador vuelve a calcularla con WebCrypto y valida el dígito de verificación DIAN del NIT. | `GET /organizations/:account` |
 | Donar a quien perdió la verificación | `donate` consulta `is_verified` del donante y de la fundación en la misma invocación. Tras una revocación falla con #2 o #3 y los saldos no cambian. | [`lib.rs`](../contracts/verified-donations/src/lib.rs) |
 | RPC caído o respuesta falsa | Errores, respuestas inválidas o entradas archivadas devuelven 503. Nunca se usa una aprobación previa en caché. | [`stellar-registry.ts`](../services/sep12-kyc/src/stellar-registry.ts) |
-| Script externo comprometido | CSP restrictiva en el portal y SRI (`sha384`) con versión fija en el SDK de Stellar. La API envía `nosniff` y CSP en sus páginas. | [`index.html`](../examples/kyc-web/index.html), [`app.ts`](../services/sep12-kyc/src/app.ts) |
+| Script externo comprometido | CSP restrictiva en el portal y SRI (`sha384`) con versión fija en el SDK de Stellar. Todas las respuestas de la API llevan `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, CSP `default-src 'none'; frame-ancestors 'none'`, `Cache-Control: no-store` y, en HTTPS, `Strict-Transport-Security`. | [`index.html`](../examples/kyc-web/index.html), [`app.ts`](../services/sep12-kyc/src/app.ts) |
 | Secretos en Git | Job de gitleaks en CI sobre todo el historial. `.env` y `.data` están en `.gitignore`. | [`ci.yml`](../.github/workflows/ci.yml) |
+
+## Verificador de demo para jurados
+
+Para que un jurado complete el recorrido solo, el servidor puede firmar `verify` con una cuenta verificadora propia: [`GDTGHLVGLFZ4NU4MP3CXDB7RS65IFELDUF65HIZOZBV7PYTKEDE3DZMO`](https://stellar.expert/explorer/testnet/account/GDTGHLVGLFZ4NU4MP3CXDB7RS65IFELDUF65HIZOZBV7PYTKEDE3DZMO). El administrador del registro la nombró con `add_verifier` ([tx](https://stellar.expert/explorer/testnet/tx/8f272be4b9b005a4eb7c85239098f55e44fe1a31d8eb5dd19a867a89a6cb1577)). El código de jurado `JURADO-LEGACY-2026` es público a propósito y está en el README.
+
+`POST /demo/jury/approve` ([`jury.ts`](../services/sep12-kyc/src/jury.ts)) exige el JWT SEP-10 del titular y el código, y solo actúa sobre la cuenta de ese JWT. Antes de firmar comprueba que:
+
+1. El expediente guardado es de donante. Una organización recibe 403.
+2. El consentimiento de la Ley 1581 está registrado.
+3. El registro en Stellar es de esa cuenta, está `Pending` y su huella coincide con la del expediente.
+4. El expediente cifrado se descifra y su huella recalculada es la de la cadena.
+
+Si falla 2, 3 o 4, responde 409. Un código incorrecto da 403 y un fallo del RPC, 503. La aprobación se anota en la bitácora encadenada por hash antes de firmar; si no se puede anotar, no se firma. El titular la ve en “Quién consultó mis datos” y el portal muestra al verificador como “(verificador de demo para jurados)”.
+
+Límites y decisiones:
+
+- **En producción no existiría.** El administrador no la nombraría, o la retiraría con `remove_verifier`. Solo existe para que los jurados terminen el flujo en Testnet con datos sintéticos.
+- **Solo donantes.** Nunca aprueba organizaciones, así que la confianza en el KYB de la fundación no depende de ella. Las organizaciones las revisa el verificador del equipo.
+- **El contrato de donaciones acepta a cualquier verificador nombrado.** Un donante aprobado por el verificador de demo puede donar. Es lo que buscamos en la demo.
+- **El servidor guarda una clave de firma.** `DEMO_VERIFIER_SECRET` es un secreto más del operador. Si se filtra, el administrador retira la cuenta y sus aprobaciones siguen visibles en cadena como suyas.
 
 ## Derechos del titular (Ley 1581 de 2012)
 
@@ -63,7 +84,7 @@ Los publicamos para que nadie tenga que descubrirlos en el código.
 - **El operador puede descifrar.** Quien controla el servidor y sus variables de entorno puede leer los expedientes. La bitácora registra las lecturas hechas por la API, no un acceso directo del operador a la base.
 - **Solo datos sintéticos.** El servidor acepta únicamente las fichas publicadas en [`synthetic.json`](../services/sep12-kyc/fixtures/synthetic.json). No hay comprobación documental, biometría ni listas restrictivas (SARLAFT, ONU, OFAC).
 - **Solo Testnet.** Testnet se reinicia periódicamente y sus cuentas no tienen valor. No hay auditoría independiente de los contratos.
-- **Plan gratuito de Render.** El backend se duerme tras 15 minutos sin tráfico y tarda hasta un minuto en despertar. PostgreSQL Free expira a los 30 días. Un workflow lo mantiene despierto hasta el 13 de diciembre de 2026.
+- **Plan gratuito de Render.** El backend se duerme tras 15 minutos sin tráfico y tarda hasta un minuto en despertar. PostgreSQL Free expira a los 30 días. Hasta el 13 de diciembre de 2026, un monitor externo (UptimeRobot) visita la API cada 5 minutos. El workflow `keep-warm.yml` es solo un respaldo, porque GitHub no ejecuta workflows programados en un fork hasta que el propietario los activa.
 - **Verificador centralizado.** Un único administrador nombra a los verificadores. No hay quórum, timelock ni rotación del administrador. La decisión no queda ligada a una revisión concreta del expediente, así que el servidor vuelve a leer el registro antes y después de cada decisión.
 - **Cuenta temporal del modo “Probar sin wallet”.** La clave se genera en el navegador, se guarda en `sessionStorage` de esa pestaña y nunca se envía ni se muestra. No tiene la protección de una wallet: un script que corra en el origen del portal podría leerla. Solo sirve para la demo.
 - **La huella es pública y estable.** Quien obtenga los campos **y** la sal de un expediente puede confirmar que corresponden a esa cuenta. La sal nunca sale del sobre cifrado, salvo en el perfil público de una fundación verificada, donde la publicamos a propósito para que cualquiera recalcule el KYB.

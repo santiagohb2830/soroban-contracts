@@ -13,7 +13,7 @@ Entrega de Legacy Ledger 2026, bounty KYC/KYB de Truway. Todo corre en **Stellar
 
 **Portal:** **[https://truway-kyc-portal.onrender.com](https://truway-kyc-portal.onrender.com)**. Funciona desde la URL corta, sin parámetros.
 
-> El backend usa el plan gratuito de Render. Si llevaba un rato sin uso, el portal muestra un aviso de **“despertando el servidor”** y la primera respuesta puede tardar hasta un minuto. Un workflow lo mantiene despierto hasta el 13 de diciembre.
+> El backend usa el plan gratuito de Render. Si llevaba un rato sin uso, el portal muestra un aviso de **“despertando el servidor”** y la primera respuesta puede tardar hasta un minuto. Hasta el 13 de diciembre, un monitor externo (UptimeRobot) visita la API cada 5 minutos para que no se duerma. El workflow [`keep-warm.yml`](.github/workflows/keep-warm.yml) queda solo como respaldo: GitHub no ejecuta workflows programados en un fork hasta que el propietario los activa.
 
 ![Demo de punta a punta sin wallet: inicio de sesión SEP-10, expediente SEP-12 con consentimiento, firma en Stellar, verificación, ficha de la fundación con huella recalculada, donación y constancia](docs/demo/truway-kyc-demo.gif)
 
@@ -22,15 +22,25 @@ Elige cómo entrar:
 - **Probar sin wallet.** El portal crea una cuenta temporal de Testnet en tu navegador (la clave queda solo en esa pestaña), la fondea con Friendbot y firma por ti. No instalas nada.
 - **Rabet.** Usa tu propia wallet [Rabet](https://rabet.io) en Testnet. Rabet te pide cada firma: SEP-10 y cada transacción Soroban.
 
+> **Código de jurado: `JURADO-LEGACY-2026`**
+>
+> Es público a propósito. En el paso 5 te aprueba al instante como donante, sin esperar a nadie. Solo sirve para tu propio KYC de donante pendiente.
+
+Usa el mismo navegador y la misma pestaña de principio a fin: la cuenta de prueba sin wallet se guarda solo ahí.
+
 | Paso | Qué haces | Qué ves |
 |---|---|---|
 | 1. Conectar | “Probar sin wallet” o “Conectar Rabet” | Cuenta fondeada e inicio de sesión **SEP-10**: el servidor emite un desafío, tu cuenta lo firma y recibes un JWT que vive solo en memoria. |
 | 2. Tipo de identidad | Elige **Donante (KYC)** | El portal pide al servidor los campos SEP-12 (vocabulario SEP-9) para ese tipo. |
-| 3. Expediente | Elige una ficha sintética y marca el **consentimiento de la Ley 1581 de 2012** | `PUT /customer` guarda el expediente **cifrado** y registra la fecha del consentimiento. Ves el estado SEP-12 `PROCESSING` y la huella de 32 bytes. Si intentas donar ahora, el contrato rechaza la simulación con `DonorNotVerified` (#2) y no se mueve nada. |
+| 3. Expediente | Elige una ficha sintética y marca el **consentimiento de la Ley 1581 de 2012** | `PUT /customer` guarda el expediente **cifrado** y registra la fecha del consentimiento. Ves el estado SEP-12 `PROCESSING` y la huella de 32 bytes. |
 | 4. Firma y envío | Firma `submit_kyc` | Solo la huella llega a Stellar. Ves el enlace a la transacción en Stellar Expert y el registro en `Pending`. |
-| 5. Verificación y evidencia | Avísanos para aprobar, y después dona | El verificador del equipo aprueba con Rabet. Pasas a `ACCEPTED` en SEP-12 y a `Verified` en el contrato. Ves la **tarjeta de confianza de la fundación**, donas XLM, imprimes el **certificado de donación**, revisas **“Quién consultó mis datos”** y puedes **eliminar tus datos**. |
+| 5. Aprobación | En la tarjeta de estado, bajo **“¿Eres jurado?”**, escribe el código y pulsa **Aprobar con el verificador de demo** | Si antes de aprobar intentas donar, el contrato rechaza la simulación con `DonorNotVerified` (#2) y no se mueve nada. Tras aprobar pasas a `Verified` en el contrato y a `ACCEPTED` en SEP-12. El verificador aparece como “(verificador de demo para jurados)”. |
+| Después, en el paso 5 | Dona XLM y revisa la evidencia | Ves la **tarjeta de confianza de la fundación**, donas XLM, imprimes el **certificado de donación**, revisas **“Quién consultó mis datos”** (aparece la lectura del verificador de demo) y puedes **eliminar tus datos**. |
 
-**La aprobación la hace una persona.** El verificador es una cuenta del equipo nombrada por el administrador del registro. Después del paso 4, abre un [issue en GitHub](https://github.com/santiagohb2830/soroban-contracts/issues/new?title=Aprobar%20KYC) con tu dirección `G…` (solo la pública). El equipo lo aprueba lo antes posible con la wallet Rabet del verificador. Mientras tanto, revisa el resto de la demo con la consulta pública y la [tabla de evidencias](#evidencia-en-stellar-testnet).
+**Dos formas de quedar aprobado:**
+
+- **Al instante con el código de jurado (recomendada para jurados).** El servidor firma `verify` con el **verificador de demo**, una cuenta verificadora aparte nombrada por el administrador del registro con `add_verifier` ([`GDTGHL…DZMO`](https://stellar.expert/explorer/testnet/account/GDTGHLVGLFZ4NU4MP3CXDB7RS65IFELDUF65HIZOZBV7PYTKEDE3DZMO), [tx de nombramiento](https://stellar.expert/explorer/testnet/tx/8f272be4b9b005a4eb7c85239098f55e44fe1a31d8eb5dd19a867a89a6cb1577)). Antes de firmar comprueba que el registro en Stellar es tuyo y está `Pending`, que diste el consentimiento de la Ley 1581 y que el expediente cifrado se descifra y recalcula a la huella de la cadena. Cada aprobación queda en la bitácora encadenada por hash y en Stellar como firmada por esa cuenta. Solo aprueba donantes: las organizaciones (KYB) las revisa el verificador del equipo.
+- **Revisión de una persona.** En el paso 5, “Pide la aprobación en GitHub” abre el [formulario de issue](https://github.com/santiagohb2830/soroban-contracts/issues/new?template=aprobar-kyc.yml) con tu dirección pública ya escrita, y nada más. Una persona del equipo aprueba con la wallet Rabet del verificador [`GCY6QT…OT2B`](https://stellar.expert/explorer/testnet/account/GCY6QT7HKTSY6RDHS5Y3FOQL5IFTSBPZAWBPM3FTLLD2V3C2Y3KVOT2B). Cuando te aprueben, pulsa “¿Ya estoy verificado?”.
 
 **Sin nada instalado y sin esperar a nadie:** abre **Consulta pública** en el portal y pega la fundación `GCJ7KGW4OB6TJOBBM5GHEPHRZCVMZOTHVERI7GVNCYFK53HGGPSJL3NP`. Verás `KYB · Verified`, el verificador, el ledger de la última decisión y los eventos del registro con sus enlaces. No necesitas wallet.
 
@@ -79,9 +89,9 @@ El portal es estático ([`examples/kyc-web`](examples/kyc-web)). El servidor ([`
 
 | Criterio (peso) | Dónde está | Cómo comprobarlo |
 |---|---|---|
-| Demo de punta a punta en vivo (30 %) | [Portal](examples/kyc-web), [servidor SEP](services/sep12-kyc/src), [registro](contracts/identity-registry/src), [donaciones](contracts/verified-donations/src/lib.rs) | Sigue [Pruébalo en 3 minutos](#pruébalo-en-3-minutos) y la [tabla de evidencias](#evidencia-en-stellar-testnet). Hay un [guion de video](docs/guion-demo.md) de 3 minutos. |
-| Uso de SEP-12 y SEP-10 (25 %) | [`sep10.ts`](services/sep12-kyc/src/sep10.ts), [`sep12.ts`](services/sep12-kyc/src/sep12.ts), [OpenAPI](services/sep12-kyc/openapi.json), [matriz SEP](services/sep12-kyc/SEP-CUMPLIMIENTO.md) | `curl https://truway-kyc-api.onrender.com/.well-known/stellar.toml`. El [cliente Python independiente](services/sep12-kyc/scripts/sep-interop.py) descubre el servidor por SEP-1 y prueba la [multifirma real en Testnet](services/sep12-kyc/evidence/testnet-python-interop.json). |
-| Privacidad y seguridad (20 %) | [Modelo de amenazas](docs/seguridad-privacidad.md), [cifrado y huella](services/sep12-kyc/src/sep12.ts), [decisiones del verificador](contracts/identity-registry/src/verification.rs) | Pruebas del backend (`npm test`) y del registro (`cargo test`). En el portal: consentimiento, “Quién consultó mis datos” y “Eliminar mis datos”. |
+| Demo de punta a punta en vivo (30 %) | [Portal](examples/kyc-web), [servidor SEP](services/sep12-kyc/src), [registro](contracts/identity-registry/src), [donaciones](contracts/verified-donations/src/lib.rs) | Sigue [Pruébalo en 3 minutos](#pruébalo-en-3-minutos): con el código de jurado completas el recorrido solo, sin esperar a nadie. Revisa la [tabla de evidencias](#evidencia-en-stellar-testnet). Arriba hay una grabación en GIF del recorrido y aparte el [guion del video](docs/guion-demo.md) de 3 minutos. |
+| Uso de SEP-12 y SEP-10 (25 %) | [`sep10.ts`](services/sep12-kyc/src/sep10.ts), [`sep12.ts`](services/sep12-kyc/src/sep12.ts), [`jury.ts`](services/sep12-kyc/src/jury.ts), [OpenAPI](services/sep12-kyc/openapi.json), [matriz SEP](services/sep12-kyc/SEP-CUMPLIMIENTO.md) | `curl https://truway-kyc-api.onrender.com/.well-known/stellar.toml`. El [cliente Python independiente](services/sep12-kyc/scripts/sep-interop.py) descubre el servidor por SEP-1 y prueba la [multifirma real en Testnet](services/sep12-kyc/evidence/testnet-python-interop.json). La autoaprobación de jurado usa el JWT SEP-10 del titular (`GET /demo/jury`, `POST /demo/jury/approve`). |
+| Privacidad y seguridad (20 %) | [Modelo de amenazas](docs/seguridad-privacidad.md), [cifrado y huella](services/sep12-kyc/src/sep12.ts), [decisiones del verificador](contracts/identity-registry/src/verification.rs), [cabeceras de la API](services/sep12-kyc/src/app.ts) | Pruebas del backend (`npm test`) y del registro (`cargo test`). En el portal: consentimiento, “Quién consultó mis datos” y “Eliminar mis datos”. `curl -I https://truway-kyc-api.onrender.com/` muestra `nosniff`, `Referrer-Policy`, CSP y HSTS. |
 | Confianza donante ↔ fundación (15 %) | [`verified-donations`](contracts/verified-donations/src/lib.rs), [ADR 0005](docs/adr/0005-kyc-gated-demo-donations.md), tarjeta de confianza del portal | Huella KYB recalculada en el navegador, receptor leído del contrato, donación aceptada y rechazada tras revocar con saldos iguales. |
 | Commits y trabajo en equipo (10 %) | [Historial](https://github.com/santiagohb2830/soroban-contracts/commits/main), [equipo](#equipo), [CI](.github/workflows/ci.yml) | `git shortlog -sn` y el [gráfico de contribuciones](https://github.com/santiagohb2830/soroban-contracts/graphs/contributors). Commits pequeños en Conventional Commits. |
 
@@ -94,7 +104,7 @@ registro [`CBYP4E4WI77LUWM6H2PQD7KIFJGBA6A7TRHSERHMYTIOVAPYNIDDXFWB`](https://st
 donaciones [`CACGUSMGPL6K3AI6VH5HA7B7YA4RIAHKMGR5RLJB6IO3ZHU23DZEB4TW`](https://stellar.expert/explorer/testnet/contract/CACGUSMGPL6K3AI6VH5HA7B7YA4RIAHKMGR5RLJB6IO3ZHU23DZEB4TW) ·
 fundación [`GCJ7KGW4OB6TJOBBM5GHEPHRZCVMZOTHVERI7GVNCYFK53HGGPSJL3NP`](https://stellar.expert/explorer/testnet/account/GCJ7KGW4OB6TJOBBM5GHEPHRZCVMZOTHVERI7GVNCYFK53HGGPSJL3NP) ·
 administrador [`GAP2ZHSAJRL73GYMQSXUFDTV3ADOL2JD7AXY2TK3U3PBTLFVK5W6UL3X`](https://stellar.expert/explorer/testnet/account/GAP2ZHSAJRL73GYMQSXUFDTV3ADOL2JD7AXY2TK3U3PBTLFVK5W6UL3X) ·
-verificador [`GC7RWZSQAOVQM45XAJB45TMX4W3LTRPISN552ZCJL5FZKHJQVMRF7V5P`](https://stellar.expert/explorer/testnet/account/GC7RWZSQAOVQM45XAJB45TMX4W3LTRPISN552ZCJL5FZKHJQVMRF7V5P). Un segundo verificador, la wallet Rabet del equipo [`GCY6QT…OT2B`](https://stellar.expert/explorer/testnet/account/GCY6QT7HKTSY6RDHS5Y3FOQL5IFTSBPZAWBPM3FTLLD2V3C2Y3KVOT2B), aprueba desde el portal ([tx de nombramiento](https://stellar.expert/explorer/testnet/tx/34db417a1191fbdf6c4d60c274f3190efed72d950a8b3a0d8a6671debe01209d)).
+verificador [`GC7RWZSQAOVQM45XAJB45TMX4W3LTRPISN552ZCJL5FZKHJQVMRF7V5P`](https://stellar.expert/explorer/testnet/account/GC7RWZSQAOVQM45XAJB45TMX4W3LTRPISN552ZCJL5FZKHJQVMRF7V5P). Un segundo verificador, la wallet Rabet del equipo [`GCY6QT…OT2B`](https://stellar.expert/explorer/testnet/account/GCY6QT7HKTSY6RDHS5Y3FOQL5IFTSBPZAWBPM3FTLLD2V3C2Y3KVOT2B), aprueba desde el portal ([tx de nombramiento](https://stellar.expert/explorer/testnet/tx/34db417a1191fbdf6c4d60c274f3190efed72d950a8b3a0d8a6671debe01209d)). Un tercero, el verificador de demo para jurados [`GDTGHL…DZMO`](https://stellar.expert/explorer/testnet/account/GDTGHLVGLFZ4NU4MP3CXDB7RS65IFELDUF65HIZOZBV7PYTKEDE3DZMO), firma las autoaprobaciones con el código de jurado ([tx de nombramiento](https://stellar.expert/explorer/testnet/tx/8f272be4b9b005a4eb7c85239098f55e44fe1a31d8eb5dd19a867a89a6cb1577)).
 
 | # | Paso | Resultado | Enlace |
 |---|---|---|---|
@@ -149,7 +159,8 @@ Resumen. El modelo de amenazas completo, con sus límites, está en [docs/seguri
 - **Roles en cadena.** Solo el titular firma su envío. Solo un verificador nombrado decide, y nunca sobre su propio registro (`SelfVerification`). Solo el administrador nombra o retira verificadores. El constructor exige la firma del administrador.
 - **Aislamiento.** Cada titular solo lee su expediente. La cuenta ajena recibe 404. El verificador solo ve expedientes pendientes y su rol se vuelve a comprobar en cadena en cada lectura.
 - **Derechos del titular.** Consentimiento de la Ley 1581 de 2012 con fecha, borrado con `DELETE /customer/:account` y bitácora encadenada por hash de cada lectura del verificador, visible para el titular. Si la lectura no se puede anotar, el expediente no se entrega.
-- **Navegador.** Política CSP y SRI en los scripts externos. Las respuestas de la API llevan `nosniff`.
+- **Verificador de demo para jurados.** Es una cuenta verificadora aparte, nombrada por el administrador. Solo aprueba el KYC de donante pendiente de quien llama, después de comprobar el consentimiento y la huella, y cada aprobación queda en la bitácora y en Stellar como suya. Nunca aprueba organizaciones. En producción no existiría. Detalle en el [modelo de amenazas](docs/seguridad-privacidad.md#verificador-de-demo-para-jurados).
+- **Navegador.** Política CSP y SRI en los scripts externos. Las respuestas de la API llevan `nosniff`, `Referrer-Policy: no-referrer`, CSP `default-src 'none'; frame-ancestors 'none'` y HSTS. `GET /` devuelve enlaces en JSON en lugar de un 404.
 - **Datos.** Solo se aceptan fichas sintéticas publicadas en [`fixtures/synthetic.json`](services/sep12-kyc/fixtures/synthetic.json). No se cargan datos reales.
 
 ## Cumplimiento SEP
@@ -162,6 +173,8 @@ Descubrimiento: [`https://truway-kyc-api.onrender.com/.well-known/stellar.toml`]
 | [SEP-9](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0009.md) | Campos de persona natural y `organization.*` para KYB | Solo texto |
 | [SEP-10](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0010.md) | Desafío con secuencia 0 y tiempo limitado, firma del servidor, umbral medio de Horizon con multifirma, consumo atómico y JWT | Cuentas `G` fondeadas. Sin cuentas `M`, memos ni `client_domain` |
 | [SEP-12](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0012.md) | `GET`, `PUT` y `DELETE /customer`. Estados `ACCEPTED`, `PROCESSING`, `NEEDS_INFO` y `REJECTED` con `provided_fields`, conciliados con el registro. `lang=es` y `lang=en` | Sin archivos, callbacks ni códigos de verificación. Las rutas `/demo/*` son extensiones nuestras |
+
+Extensiones propias, fuera de SEP: `GET /demo/audit` (bitácora de lecturas), `GET /organizations/:account` (perfil KYB público), `GET /demo/jury` y `POST /demo/jury/approve` (verificador de demo para jurados, con el JWT SEP-10 del titular).
 
 Matriz completa: [SEP-CUMPLIMIENTO.md](services/sep12-kyc/SEP-CUMPLIMIENTO.md). Contrato HTTP: [openapi.json](services/sep12-kyc/openapi.json).
 
@@ -202,7 +215,8 @@ services/sep12-kyc/      Servidor SEP-1, SEP-10 y SEP-12 con PostgreSQL cifrado
   scripts/               Ensayos en Testnet, sonda de despliegue, cliente Python
 examples/kyc-web/        Portal de identidad, estático
 docs/                    Seguridad, rúbrica, guion de demo, ADR y evidencias
-.github/workflows/       CI (lint, pruebas, SEP, WASM, secretos) y keep-warm
+.github/workflows/       CI (lint, pruebas, SEP, WASM, secretos) y keep-warm (respaldo)
+.github/ISSUE_TEMPLATE/  Formulario para pedir la aprobación humana de un KYC o KYB
 ```
 
 `fund-tracker`, `expense-anchor` y `sbt-badge` son contratos heredados de Truway y no forman parte de esta entrega.
@@ -216,6 +230,8 @@ docs/                    Seguridad, rúbrica, guion de demo, ADR y evidencias
 | Andres | [Andres-devp](https://github.com/Andres-devp) | Portal de identidad desde el Figma del equipo (flujo de cinco pasos, consulta pública, panel del verificador, selector de wallet Rabet con fondeo por Friendbot). Decisiones `verify`, `reject` y `revoke`, consultas `is_verified` y `get_record`, envíos `submit_kyc` y `submit_kyb` con sus pruebas. Consola y scripts de demo. Fundación sintética con NIT válido según la DIAN. Instancia Testnet propia y despliegue en Render. |
 | Santiago Hernandez | [santiagohb2830](https://github.com/santiagohb2830) | Base del registro: tipos, errores, almacenamiento, administrador y verificadores, con sus pruebas y documentación. Página Rabet inicial. Integración del portal con SEP-10 y SEP-12: cliente, inicio de sesión, expediente, relectura de la huella, revisión del verificador, donación, estado combinado, recuperación del expediente y eventos paginados. |
 | Andrés Ortiz | [DresssOrtiz](https://github.com/DresssOrtiz) | Servidor SEP-1, SEP-10 y SEP-12 con cifrado y PostgreSQL. Seis eventos del registro, reenvío tras rechazo o revocación, constructor atómico (ADR 0004) y contrato `verified-donations` (ADR 0005). Interoperabilidad Python con multifirma real, pruebas de permisos y fallos de RPC, CI, despliegue en Render y evidencias de Testnet. |
+
+La mayoría de los commits se hicieron en la sesión presencial del hackathon, el 3 de diciembre: 102 commits, más de la mitad del historial, son de ese día, y 76 de ellos caen entre las 9:00 y las 12:45 (hora local de los commits, UTC−5), la franja en que el evento contaba los commits a `main`.
 
 Las contribuciones previas de Emanuel Benavides y Jairo Amaya corresponden al proyecto base de Truway.
 
