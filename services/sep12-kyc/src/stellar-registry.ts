@@ -8,6 +8,10 @@ export interface ChainRecord {
   kind: Kind;
   status: ChainStatus;
   hash: string;
+  /** Verifier that made the last decision, when the contract reports one. */
+  verifier?: string | null;
+  /** Ledger of the last state change, when the contract reports it. */
+  updatedLedger?: number | null;
 }
 export interface Registry {
   record(account: string): Promise<ChainRecord | null>;
@@ -68,7 +72,12 @@ export function stellarReaders(
             !(value.data_hash instanceof Uint8Array) || value.data_hash.length !== 32) {
           throw new Error("Unexpected registry record");
         }
-        return { kind: kind === "Donor" ? "donor" : "organization", status, hash: Buffer.from(value.data_hash).toString("hex") };
+        const verifier = "verifier" in value && typeof value.verifier === "string" ? value.verifier : null;
+        const ledger = "updated_ledger" in value ? Number(value.updated_ledger) : NaN;
+        return {
+          kind: kind === "Donor" ? "donor" : "organization", status, hash: Buffer.from(value.data_hash).toString("hex"),
+          verifier, updatedLedger: Number.isSafeInteger(ledger) && ledger >= 0 ? ledger : null,
+        };
       },
       async isVerifier(account) {
         const result = await read("is_verifier", account);

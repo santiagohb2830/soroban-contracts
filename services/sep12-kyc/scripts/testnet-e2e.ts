@@ -13,6 +13,7 @@ import { stellarReaders } from "../src/stellar-registry.ts";
 import { Store } from "../src/store.ts";
 
 import { build, chain, checkTestnet, fund, network, read, requireTestnetOptIn, send, toAddress, toKind } from "./testnet-helpers.ts";
+import { migrate } from "../src/migrate.ts";
 
 requireTestnetOptIn();
 
@@ -90,7 +91,7 @@ const config = loadConfig({
   STELLAR_READ_SOURCE: admin.publicKey(),
 });
 const db = new PGlite();
-await db.exec(await readFile(new URL("../migrations/001-init.sql", import.meta.url), "utf8"));
+await migrate((sql) => db.exec(sql));
 const store = new Store({ query: (sql, params) => db.query(sql, params) }, contractId);
 const { registry, policy } = stellarReaders(config);
 const server = createApp(config, store, policy, registry).listen(0, "127.0.0.1");
@@ -160,7 +161,7 @@ async function flow(type: "donor" | "organization", account: Keypair, verifierTo
   assert.equal(await checkPublic(account, kind === "Donor" ? "Org" : "Donor"), false);
   const revoked = await send(`${type} revoke`, verifier, contract.call("revoke", toAddress(verifier), toAddress(account)));
   assert.equal((await call(query, "GET", token)).chainStatus, "Revoked");
-  assert.equal((await call(`/customer?id=${id}`, "GET", token)).status, "NEEDS_INFO");
+  assert.equal((await call(`/customer?id=${id}`, "GET", token)).status, "REJECTED");
   assert.equal(await checkPublic(account, kind), false);
   await call(reviewRoute, "GET", verifierToken, undefined, 409);
 

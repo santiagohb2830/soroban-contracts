@@ -17,6 +17,16 @@ export interface Customer {
   revision: number;
   encrypted: Envelope;
   data_hash: string | null;
+  /** Habeas Data consent time. Outside the commitment and the encrypted envelope. */
+  consent_at?: Date | string | null;
+}
+
+export interface AccessEntry {
+  at: string;
+  verifier: string;
+  account: string;
+  prev_hash: string;
+  hash: string;
 }
 
 export class Store {
@@ -80,6 +90,41 @@ export class Store {
         values,
       );
     return rows.length === 1;
+  }
+
+  // Keep the first consent time. The column is not part of the dossier hash.
+  async recordConsent(account: string, id: string): Promise<void> {
+    await this.db.query(
+      "UPDATE customers SET consent_at = COALESCE(consent_at, CURRENT_TIMESTAMP) WHERE contract_id = $1 AND account = $2 AND id = $3",
+      [this.contractId, account, id],
+    );
+  }
+
+  async lastAccessHash(): Promise<string | undefined> {
+    const { rows } = await this.db.query(
+      "SELECT hash FROM verifier_access_log WHERE contract_id = $1 ORDER BY seq DESC LIMIT 1",
+      [this.contractId],
+    );
+    return (rows[0] as { hash: string } | undefined)?.hash;
+  }
+
+  // The UNIQUE (contract_id, prev_hash) constraint rejects a fork when two reads race.
+  async appendAccess(entry: AccessEntry): Promise<boolean> {
+    const { rows } = await this.db.query(
+      `INSERT INTO verifier_access_log (contract_id, at, verifier, account, prev_hash, hash)
+       VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING RETURNING seq`,
+      [this.contractId, entry.at, entry.verifier, entry.account, entry.prev_hash, entry.hash],
+    );
+    return rows.length === 1;
+  }
+
+  async accessLog(): Promise<AccessEntry[]> {
+    const { rows } = await this.db.query(
+      "SELECT at, verifier, account, prev_hash, hash FROM verifier_access_log WHERE contract_id = $1 ORDER BY seq",
+      [this.contractId],
+    );
+    return (rows as (Omit<AccessEntry, "at"> & { at: Date | string })[])
+      .map((row) => ({ ...row, at: new Date(row.at).toISOString() }));
   }
 
   async deleteCustomer(account: string): Promise<boolean> {

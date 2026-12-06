@@ -12,6 +12,7 @@ import { createApp } from "../src/app.ts";
 import { loadConfig } from "../src/config.ts";
 import { stellarReaders } from "../src/stellar-registry.ts";
 import { Store } from "../src/store.ts";
+import { migrate } from "../src/migrate.ts";
 
 requireTestnetOptIn();
 const [registryPath, treasuryPath] = process.argv.slice(2);
@@ -80,7 +81,7 @@ const config = loadConfig({
   IDENTITY_REGISTRY_ID: registry.contractId(), STELLAR_READ_SOURCE: admin.publicKey(),
 });
 try {
-  await db.exec(await readFile(new URL("../migrations/001-init.sql", import.meta.url), "utf8"));
+  await migrate((sql) => db.exec(sql));
   const store = new Store({ query: (sql, params) => db.query(sql, params) }, config.contractId);
   const { policy, registry: reader } = stellarReaders(config);
   listener.on("request", createApp(config, store, policy, reader));
@@ -173,7 +174,7 @@ try {
 
   const revoked = await send("revoke donor", verifier, registry.call("revoke", toAddress(verifier), toAddress(donor)));
   assert.equal(await read(donor, registry.call("is_verified", toAddress(donor), toKind("Donor"))), false);
-  assert.equal(await kyc.status(), "NEEDS_INFO");
+  assert.equal(await kyc.status(), "REJECTED");
   assert.equal(await kyb.status(), "ACCEPTED");
   const afterRevocation = await assertRefused("After KYC revocation", 2, paid);
 
@@ -189,7 +190,7 @@ try {
     donor: donor.publicKey(), organization: organization.publicKey(),
     appointed: appointed.hash, kyc: kyc.hash, kyb: kyb.hash, donorVerified, organizationVerified,
     accepted: { hash: accepted.hash, ledger: accepted.ledger, amount: String(amount), before: initial.map(String), balances: paid.map(String) },
-    revoked: revoked.hash, sep12Final: { donor: "NEEDS_INFO", organization: "ACCEPTED" }, rejected: [beforeDonor, beforeOrganization, afterRevocation],
+    revoked: revoked.hash, sep12Final: { donor: "REJECTED", organization: "ACCEPTED" }, rejected: [beforeDonor, beforeOrganization, afterRevocation],
   }, null, 2) + "\n", { flag: "wx" });
   console.log(`Isolated registry ${registry.contractId()}; treasury ${treasury.contractId()}; ${path}`);
 } finally {

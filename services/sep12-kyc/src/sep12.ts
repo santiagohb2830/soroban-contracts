@@ -7,7 +7,11 @@ import type { Customer, Kind, Store } from "./store.ts";
 import type { ChainRecord, Registry } from "./stellar-registry.ts";
 
 type Fields = Record<string, string>;
-const hashVersion = "truway-sep12-v1";
+export const hashVersion = "truway-sep12-v1";
+export const commitmentAlgorithm =
+  "sha256_hex(utf8(JSON.stringify([scheme, contractId, account, kind, revision, salt, JSON.stringify(fields)]))) " +
+  "where fields has its keys sorted by UTF-16 code units, revision is a JSON number and salt is the 64-character hex text used verbatim";
+const consentKey = "consent_ley_1581";
 const fixture = JSON.parse(readFileSync(new URL("../fixtures/synthetic.json", import.meta.url), "utf8")) as Record<Kind, Fields[]>;
 const labels: Record<Kind, Fields> = {
   donor: {
@@ -57,10 +61,38 @@ const spanishLabels: Record<Kind, Fields> = {
   },
 };
 
+// SEP-12 field descriptors for the required fields that have not been received yet.
 function remaining(kind: Kind, fields: Fields, spanish = false) {
   return Object.fromEntries(Object.entries((spanish ? spanishLabels : labels)[kind])
     .filter(([key]) => !fields[key])
-    .map(([key, description]) => [key, { type: "string", description }]));
+    .map(([key, description]) => [key, { type: "string", description, optional: false }]));
+}
+
+function consentField(spanish: boolean) {
+  return { [consentKey]: {
+    type: "string",
+    description: spanish
+      ? "Autorización para tratar estos datos según la Ley 1581 de 2012 (Habeas Data). Envía \"true\"."
+      : "Consent to process this data under Colombian Law 1581 of 2012 (Habeas Data). Send \"true\".",
+    choices: ["true"],
+    optional: true,
+  } };
+}
+
+type FieldStatus = "ACCEPTED" | "PROCESSING" | "REJECTED";
+
+// SEP-12 provided_fields: names and review state only, never the submitted values.
+function providedFields(kind: Kind, fields: Fields, spanish: boolean, status: FieldStatus, error?: string, consented = false) {
+  const names = (spanish ? spanishLabels : labels)[kind];
+  const provided: Record<string, Record<string, unknown>> = Object.fromEntries(Object.keys(names)
+    .filter((key) => fields[key])
+    .map((key) => [key, { type: "string", description: names[key], optional: false, status, ...(error && { error }) }]));
+  if (consented) provided[consentKey] = { ...consentField(spanish)[consentKey], status: "ACCEPTED" };
+  return provided;
+}
+
+function sortedFields(fields: Fields): Fields {
+  return Object.fromEntries(Object.keys(fields).sort().map((key) => [key, fields[key]]));
 }
 
 export function createCustomers(config: Config, store: Store, registry: Registry) {
@@ -70,14 +102,21 @@ export function createCustomers(config: Config, store: Store, registry: Registry
     return Buffer.from(JSON.stringify([config.contractId, row.account, row.id, row.kind, row.revision]));
   }
 
+  // Exact commitment preimage. GET /organizations/:account publishes it so browsers can recompute it.
+  function preimage(row: Pick<Customer, "account" | "kind" | "revision">, fields: Fields, salt: string) {
+    return JSON.stringify([hashVersion, config.contractId, row.account, row.kind, row.revision, salt, ordered(fields)]);
+  }
+
   function dossierHash(row: Pick<Customer, "account" | "kind" | "revision">, fields: Fields, salt: string) {
     if (Object.keys(remaining(row.kind, fields)).length) return null;
-    return createHash("sha256").update(JSON.stringify([
-      hashVersion, config.contractId, row.account, row.kind, row.revision, salt, ordered(fields),
-    ])).digest("hex");
+    return createHash("sha256").update(preimage(row, fields, salt), "utf8").digest("hex");
   }
 
   function readFields(customer: Customer): Fields {
+    return readDossier(customer).fields;
+  }
+
+  function readDossier(customer: Customer): { fields: Fields; salt: string } {
     const envelope = customer.encrypted;
     const cipher = createDecipheriv("aes-256-gcm", config.encryptionKey, Buffer.from(envelope.iv, "base64"));
     cipher.setAAD(aad(customer));
@@ -87,7 +126,7 @@ export function createCustomers(config: Config, store: Store, registry: Registry
     if (dossierHash(customer, fields, salt) !== customer.data_hash) {
       throw new Error("Stored dossier commitment does not match authenticated fields");
     }
-    return fields;
+    return { fields, salt };
   }
 
   function nextRow(account: string, kind: Kind, fields: Fields, previous?: Customer): Customer {
@@ -136,27 +175,57 @@ export function createCustomers(config: Config, store: Store, registry: Registry
     const row = await store.customer(account, id);
     if (id && !row) throw missing();
     const kind = kindOf(input.type, row?.kind);
-    const fields = remaining(kind, row ? readFields(row) : {}, spanish);
-    if (!row || Object.keys(fields).length) return { ...(row && { id: row.id }), status: "NEEDS_INFO", fields };
+    const provided = row ? readFields(row) : {};
+    const missingFields = remaining(kind, provided, spanish);
+    const consentAt = row?.consent_at ? new Date(row.consent_at).toISOString() : null;
+    const optional = consentAt ? {} : consentField(spanish);
+    // consent_at is a Truway extension next to the standard SEP-12 keys.
+    const extras = row ? { consent_at: consentAt } : {};
+    if (!row || Object.keys(missingFields).length) {
+      return {
+        ...(row && { id: row.id }), status: "NEEDS_INFO", fields: { ...missingFields, ...optional },
+        ...(row && { provided_fields: providedFields(kind, provided, spanish, "PROCESSING", undefined, !!consentAt) }),
+        ...extras,
+      };
+    }
 
     const chain = await chainRecord(account);
     const linked = matches(row, chain);
-    if (linked && chain?.status === "Verified") return { id: row.id, status: "ACCEPTED" };
+    const optionalFields = Object.keys(optional).length ? { fields: optional } : {};
+    if (linked && chain?.status === "Verified") {
+      return { id: row.id, status: "ACCEPTED", ...optionalFields,
+        provided_fields: providedFields(kind, provided, spanish, "ACCEPTED", undefined, !!consentAt), ...extras };
+    }
     if (linked && (chain?.status === "Rejected" || chain?.status === "Revoked")) {
-      return { id: row.id, status: "NEEDS_INFO", fields: remaining(kind, {}, spanish),
-        message: spanish ? "Corrige los datos de prueba y vuelve a enviarlos" : "Correct the demo information and resubmit" };
+      const revoked = chain.status === "Revoked";
+      const message = spanish
+        ? `La verificación fue ${revoked ? "revocada" : "rechazada"}. Corrige los datos de prueba y vuelve a enviarlos`
+        : `Verification was ${revoked ? "revoked" : "rejected"}. Correct the demo information and resubmit`;
+      return { id: row.id, status: "REJECTED", message, ...optionalFields,
+        provided_fields: providedFields(kind, provided, spanish, "REJECTED", message, !!consentAt), ...extras };
     }
     const message = chain && !linked
       ? (spanish ? "El registro de Stellar no coincide con esta revisión" : "The Stellar record does not match this revision")
       : undefined;
-    return { id: row.id, status: "PROCESSING", ...(message && { message }) };
+    return { id: row.id, status: "PROCESSING", ...(message && { message }), ...optionalFields,
+      provided_fields: providedFields(kind, provided, spanish, "PROCESSING", undefined, !!consentAt), ...extras };
   }
 
   async function put(account: string, input: unknown) {
     const body = asObject(input);
     owner(body.account, account);
     const id = customerId(body.id);
+    let consent = false;
+    if (Object.hasOwn(body, consentKey)) {
+      if (body[consentKey] !== true && body[consentKey] !== "true") throw bad("consent_ley_1581 only accepts true");
+      consent = true;
+    }
+    const saved = await save(account, id, body);
+    if (consent) await store.recordConsent(account, saved.id);
+    return saved;
+  }
 
+  async function save(account: string, id: string | undefined, body: Record<string, unknown>) {
     for (let attempt = 0; attempt < 4; attempt++) {
       const previous = await store.customer(account, id);
       if (id && !previous) throw missing();
@@ -165,7 +234,7 @@ export function createCustomers(config: Config, store: Store, registry: Registry
       const fields = { ...current };
 
       for (const [key, value] of Object.entries(body)) {
-        if (key === "account" || key === "id" || key === "type") continue;
+        if (key === "account" || key === "id" || key === "type" || key === consentKey) continue;
         if (!Object.hasOwn(labels[kind], key) || typeof value !== "string" || value.length > 256 || !value.trim()) {
           throw bad("Unsupported or invalid field for this customer type");
         }
@@ -214,6 +283,33 @@ export function createCustomers(config: Config, store: Store, registry: Registry
     return { commitment: commitment(row, chain), fields: readFields(row) };
   }
 
+  // Public KYB profile. Only served when the verified on-chain hash equals the recomputed commitment.
+  async function organization(account: string) {
+    const notFound = () => new ApiError(404, "NOT_FOUND", "No verified organization with a matching commitment");
+    if (!isAccount(account)) throw notFound();
+    const row = await store.customer(account);
+    if (!row || row.kind !== "organization" || !row.data_hash) throw notFound();
+    const chain = await chainRecord(account);
+    if (!chain || chain.status !== "Verified" || !matches(row, chain)) throw notFound();
+    const { fields, salt } = readDossier(row);
+    const text = preimage(row, fields, salt);
+    const dataHash = createHash("sha256").update(text, "utf8").digest("hex");
+    if (dataHash !== chain.hash) throw notFound();
+    const sorted = sortedFields(fields);
+    return {
+      account,
+      fields: sorted,
+      commitment: {
+        scheme: hashVersion, algorithm: commitmentAlgorithm, encoding: "utf-8",
+        contractId: config.contractId, account, kind: row.kind, revision: row.revision,
+        salt, saltEncoding: "hex text, hashed as-is", fields: sorted, preimage: text,
+      },
+      dataHash,
+      onchain: { status: chain.status, dataHash: chain.hash, verifier: chain.verifier ?? null, updatedLedger: chain.updatedLedger ?? null },
+      matches: true,
+    };
+  }
+
   async function remove(account: string, requested: string, query: Record<string, unknown>, body: unknown) {
     if (requested !== account) throw new ApiError(401, "UNAUTHORIZED", "Authenticate as the account to delete");
     if (Object.keys(query).length || (body !== undefined && Object.keys(asObject(body)).length)) {
@@ -223,5 +319,5 @@ export function createCustomers(config: Config, store: Store, registry: Registry
     return {};
   }
 
-  return { get, put, ownCommitment, review, remove };
+  return { get, put, ownCommitment, review, remove, organization };
 }

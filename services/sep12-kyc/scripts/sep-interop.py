@@ -78,10 +78,14 @@ def exercise(origin, donor, organization, cosigner):
         headers = login(account, extra)
         before = call("GET", customer, 200, headers=headers, params={"type": kind}).json()
         assert before["status"] == "NEEDS_INFO"
-        assert set(before["fields"]) == set(samples[kind][0])
+        required = {name for name, field in before["fields"].items() if not field.get("optional")}
+        assert required == set(samples[kind][0])
+        assert before["fields"]["consent_ley_1581"]["optional"] is True
         result = call("PUT", customer, 202, headers=headers, json={"type": kind, **samples[kind][0]}).json()
         after = call("GET", customer, 200, headers=headers, params={"id": result["id"]}).json()
         assert after["status"] == "PROCESSING"
+        assert set(after["provided_fields"]) == set(samples[kind][0])
+        assert all(field["status"] == "PROCESSING" for field in after["provided_fields"].values())
     return {"donor": "NEEDS_INFO → PROCESSING", "organization": "NEEDS_INFO → PROCESSING",
             "insufficientSignaturesRejected": True, "multisigAccepted": True, "replayRejected": True}
 
