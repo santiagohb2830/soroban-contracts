@@ -7,13 +7,13 @@ import { randomBytes } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { test, type TestContext } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
-import { Keypair, Networks, Transaction, TransactionBuilder, WebAuth, rpc, SorobanDataBuilder, nativeToScVal, xdr } from "@stellar/stellar-sdk";
+import { Account, Keypair, Networks, Transaction, TransactionBuilder, WebAuth, rpc, SorobanDataBuilder, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import { SignJWT, decodeJwt } from "jose";
 import { createApp } from "../src/app.ts";
 import { loadConfig } from "../src/config.ts";
 import { migrate } from "../src/migrate.ts";
 import type { SignerPolicy } from "../src/sep10.ts";
-import { stellarReaders, type ChainRecord, type Registry } from "../src/stellar-registry.ts";
+import { stellarReaders, stellarWriter, type ChainRecord, type Registry, type RegistryWriter } from "../src/stellar-registry.ts";
 import { Store, type Database } from "../src/store.ts";
 
 const samples = JSON.parse(await readFile(new URL("../fixtures/synthetic.json", import.meta.url), "utf8")) as {
@@ -35,7 +35,7 @@ const config = loadConfig({
   STELLAR_READ_SOURCE: reader.publicKey(),
 });
 
-async function setup(db = new PGlite(), registryOverride?: Registry) {
+async function setup(db = new PGlite(), registryOverride?: Registry, appConfig = config, writer?: RegistryWriter) {
   await migrate((sql) => db.exec(sql));
   const sql: Database = { query: (text, params) => db.query(text, params) };
   const store = new Store(sql, config.contractId);
@@ -53,7 +53,7 @@ async function setup(db = new PGlite(), registryOverride?: Registry) {
     horizonRequests++;
     return policies.get(account) ?? null;
   } };
-  const app = createApp(config, store, policy, registry);
+  const app = createApp(appConfig, store, policy, registry, writer);
   const server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
   const address = server.address();
@@ -701,4 +701,97 @@ test("stellar.toml publishes SEP-1 documentation with the portal URL", async (t)
     EXPEDIENT_DATA_KEY: randomBytes(32).toString("base64"), IDENTITY_REGISTRY_ID: registryId,
     STELLAR_READ_SOURCE: reader.publicKey(), PUBLIC_PORTAL_URL: "https://portal.example/kyc" });
   assert.equal(portal.portalUrl, "https://portal.example/kyc");
+});
+
+test("Demo verifier approves only the caller's own consented, pending donor KYC with the jury code", async (t) => {
+  const demo = Keypair.random();
+  const juryConfig = loadConfig({
+    DATABASE_URL: "postgresql://unused", PUBLIC_URL: "http://localhost:8787", PORT: "8787",
+    SEP10_SIGNING_SECRET: config.authSigner.secret(), JWT_SECRET: config.jwtKey.toString("base64"),
+    EXPEDIENT_DATA_KEY: config.encryptionKey.toString("base64"), IDENTITY_REGISTRY_ID: registryId,
+    STELLAR_READ_SOURCE: reader.publicKey(), DEMO_VERIFIER_SECRET: demo.secret(), DEMO_JURY_CODE: "JURADO-2026",
+  });
+  assert.throws(() => loadConfig({ ...process.env, DEMO_VERIFIER_SECRET: demo.secret() }));
+  const signed: string[] = [];
+  let fail = false;
+  const writer: RegistryWriter = {
+    verify: async (signer, account) => {
+      assert.equal(signer.publicKey(), demo.publicKey());
+      if (fail) throw new Error("rpc down");
+      signed.push(account);
+      return "ab".repeat(32);
+    },
+  };
+  const ctx = await setup(new PGlite(), undefined, juryConfig, writer);
+  t.after(() => ctx.close());
+  const account = alice.publicKey();
+  const approve = (token: string | undefined, code: unknown) => ctx.call("/demo/jury/approve", "POST", token, { code });
+
+  assert.deepEqual(await (await ctx.call("/demo/jury")).json(), { enabled: true, verifier: demo.publicKey(), kinds: ["donor"] });
+  assert.equal((await approve(undefined, "JURADO-2026")).status, 401);
+
+  const { token, dataHash } = await submitted(ctx, alice, "donor");
+  assert.equal((await approve(token, "wrong-code")).status, 403);
+  assert.equal((await approve(token, "JURADO-2026")).status, 409); // Not on Stellar yet.
+  ctx.records.set(account, { kind: "donor", status: "Pending", hash: dataHash });
+  assert.equal((await approve(token, "JURADO-2026")).status, 409); // No Ley 1581 consent.
+  await ctx.call("/customer", "PUT", token, { type: "donor", consent_ley_1581: "true" });
+  ctx.records.set(account, { kind: "donor", status: "Pending", hash: "00".repeat(32) });
+  assert.equal((await approve(token, "JURADO-2026")).status, 409); // Commitment mismatch.
+  assert.deepEqual(signed, []);
+
+  ctx.records.set(account, { kind: "donor", status: "Pending", hash: dataHash });
+  fail = true;
+  t.mock.method(console, "error", () => {});
+  assert.equal((await approve(token, "JURADO-2026")).status, 503);
+  fail = false;
+  const ok = await approve(token, " JURADO-2026 ");
+  assert.equal(ok.status, 200);
+  assert.deepEqual(await ok.json(), { status: "Verified", verifier: demo.publicKey(), transaction: "ab".repeat(32) });
+  assert.deepEqual(signed, [account]);
+  const log = await (await ctx.call("/demo/audit", "GET", token)).json();
+  assert.ok(log.entries.length >= 1 && log.entries.every((e: { verifier: string }) => e.verifier === demo.publicKey()));
+  assert.equal(log.chainValid, true);
+
+  // Organizations are left to the team's verifier.
+  const org = await submitted(ctx, bob, "organization", { consent_ley_1581: "true" });
+  ctx.records.set(bob.publicKey(), { kind: "organization", status: "Pending", hash: org.dataHash });
+  assert.equal((await approve(org.token, "JURADO-2026")).status, 403);
+  assert.deepEqual(signed, [account]);
+});
+
+test("Without a demo verifier the jury endpoints stay closed, and the API sends hardening headers", async (t) => {
+  const ctx = await fixture(t);
+  assert.deepEqual(await (await ctx.call("/demo/jury")).json(), { enabled: false, verifier: null, kinds: [] });
+  const token = await ctx.login(alice);
+  assert.equal((await ctx.call("/demo/jury/approve", "POST", token, { code: "anything" })).status, 404);
+  const root = await ctx.call("/");
+  assert.equal(root.status, 200);
+  assert.equal(root.headers.get("referrer-policy"), "no-referrer");
+  assert.match(root.headers.get("content-security-policy") ?? "", /frame-ancestors 'none'/);
+});
+
+test("The demo verifier writer signs identity-registry verify and reports failed submissions", async () => {
+  const demo = Keypair.random();
+  const sent: Transaction[] = [];
+  let status = "PENDING";
+  const server = {
+    getAccount: async (id: string) => new Account(id, "41"),
+    prepareTransaction: async (tx: Transaction) => tx,
+    sendTransaction: async (tx: Transaction) => {
+      sent.push(tx);
+      return { status, hash: Buffer.from(tx.hash()).toString("hex") };
+    },
+    pollTransaction: async () => ({ status: rpc.Api.GetTransactionStatus.SUCCESS }),
+  };
+  const writer = stellarWriter(config, server as never);
+  const hash = await writer.verify(demo, alice.publicKey());
+  assert.equal(sent.length, 1);
+  assert.equal(hash, Buffer.from(sent[0].hash()).toString("hex"));
+  assert.equal(sent[0].source, demo.publicKey());
+  assert.equal(sent[0].signatures.length, 1);
+  const op = sent[0].operations[0];
+  assert.equal(op.type, "invokeHostFunction");
+  status = "ERROR";
+  await assert.rejects(writer.verify(demo, alice.publicKey()), /not accepted/);
 });

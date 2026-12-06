@@ -7,11 +7,14 @@
 //   node scripts/instance-admin.ts revoke       <roles.dpapi> <registry C…> <G…>
 //   node scripts/instance-admin.ts record       <roles.dpapi> <registry C…> <G…>
 //   node scripts/instance-admin.ts render-env   <roles.dpapi> <output file>
+//   node scripts/instance-admin.ts demo-verifier <roles.dpapi> <registry C…> <output file>
+//     Creates and funds the judges' demo verifier, names it with add_verifier and writes
+//     DEMO_VERIFIER_SECRET for Render to <output file> (paste it, then delete the file).
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
 import { Address, Contract, Keypair, StrKey } from "@stellar/stellar-sdk";
-import { read, requireTestnetOptIn, send } from "./testnet-helpers.ts";
+import { fund, read, requireTestnetOptIn, send } from "./testnet-helpers.ts";
 
 const [command, rolesPath, target, account] = process.argv.slice(2);
 assert.ok(command && rolesPath, "Usage: node scripts/instance-admin.ts <command> <roles.dpapi> ...");
@@ -32,6 +35,20 @@ if (command === "render-env") {
 
 requireTestnetOptIn();
 assert.ok(target && StrKey.isValidContract(target), "Pass the registry contract ID");
+if (command === "demo-verifier") {
+  assert.ok(account, "Pass the output file");
+  const demo = Keypair.random();
+  await fund(demo);
+  const admin = Keypair.fromSecret(roles.admin);
+  const registry = new Contract(target);
+  const demoAddress = Address.fromString(demo.publicKey()).toScVal();
+  await send("add demo verifier", admin, registry.call("add_verifier", demoAddress));
+  assert.equal(await read(admin, registry.call("is_verifier", demoAddress)), true);
+  await writeFile(account, `DEMO_VERIFIER_SECRET=${demo.secret()}
+`, { flag: "wx", mode: 0o600 });
+  console.log(`Demo verifier ${demo.publicKey()} is a verifier of ${target}. Secret written to ${account}.`);
+  process.exit(0);
+}
 assert.ok(account && StrKey.isValidEd25519PublicKey(account), "Pass the Stellar account G…");
 const registry = new Contract(target);
 const subject = Address.fromString(account).toScVal();

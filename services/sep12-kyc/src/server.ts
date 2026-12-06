@@ -4,7 +4,7 @@ import { Pool } from "pg";
 import { createApp } from "./app.ts";
 import { loadConfig } from "./config.ts";
 import { migrate } from "./migrate.ts";
-import { stellarReaders } from "./stellar-registry.ts";
+import { stellarReaders, stellarWriter } from "./stellar-registry.ts";
 import { Store } from "./store.ts";
 import type { Database } from "./store.ts";
 
@@ -40,7 +40,7 @@ const database = await openDatabase().catch(() => {
 });
 const store = new Store(database.database, config.contractId);
 const { registry, policy } = stellarReaders(config);
-const app = createApp(config, store, policy, registry);
+const app = createApp(config, store, policy, registry, config.demoVerifier ? stellarWriter(config) : undefined);
 const server = app.listen(config.port, config.bind, () => {
   console.log(`Truway testnet demo listening on ${config.port}`);
   if (config.rabetProbe) console.log(`Rabet probe: ${config.publicOrigin}/probe/`);

@@ -53,6 +53,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     portalUrl = portal.href;
   }
 
+  // Optional demo verifier: lets a judge approve their own pending donor KYC with a published jury code.
+  let demoVerifier: Keypair | undefined;
+  let juryCode: string | undefined;
+  if (env.DEMO_VERIFIER_SECRET) {
+    demoVerifier = Keypair.fromSecret(env.DEMO_VERIFIER_SECRET);
+    juryCode = env.DEMO_JURY_CODE?.trim();
+    if (!juryCode || juryCode.length < 6) throw new Error("DEMO_JURY_CODE must have at least 6 characters");
+    if (demoVerifier.publicKey() === authSigner.publicKey()) throw new Error("Use a separate demo verifier key");
+  }
+
   const bind = env.BIND_HOST ?? (loopback ? "127.0.0.1" : "0.0.0.0");
   const localTools = loopback && ["127.0.0.1", "localhost"].includes(bind);
   if ((env.DEMO_DB_DIR || env.RABET_PROBE === "1") && !localTools) {
@@ -76,6 +86,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     encryptionKey,
     contractId,
     readSource,
+    demoVerifier,
+    juryCode,
     horizonUrl: "https://horizon-testnet.stellar.org",
     rpcUrl: "https://soroban-testnet.stellar.org",
   };

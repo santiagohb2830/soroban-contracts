@@ -1,4 +1,4 @@
-import { Account, Address, Contract, Horizon, Networks, TransactionBuilder, rpc, scValToNative } from "@stellar/stellar-sdk";
+import { Account, Address, BASE_FEE, Contract, Horizon, Keypair, Networks, TransactionBuilder, rpc, scValToNative } from "@stellar/stellar-sdk";
 import type { Config } from "./config.ts";
 import type { SignerPolicy } from "./sep10.ts";
 import type { Kind } from "./store.ts";
@@ -84,6 +84,44 @@ export function stellarReaders(
         if (typeof result !== "boolean") throw new Error("Unexpected verifier result");
         return result;
       },
+    },
+  };
+}
+
+export interface RegistryWriter {
+  /** Signs identity-registry verify(signer, account) and returns the transaction hash once it succeeds. */
+  verify(signer: Keypair, account: string): Promise<string>;
+}
+
+export function stellarWriter(
+  config: Config,
+  server: Pick<rpc.Server, "getAccount" | "prepareTransaction" | "sendTransaction" | "pollTransaction"> =
+    new rpc.Server(config.rpcUrl, { timeout: 20_000 }),
+): RegistryWriter {
+  const contract = new Contract(config.contractId);
+  // One account signs every approval, so submissions run one at a time to keep its sequence number in order.
+  let queue: Promise<unknown> = Promise.resolve();
+
+  async function submit(signer: Keypair, account: string): Promise<string> {
+    const source = await server.getAccount(signer.publicKey());
+    const tx = new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: Networks.TESTNET })
+      .addOperation(contract.call("verify", Address.fromString(signer.publicKey()).toScVal(), Address.fromString(account).toScVal()))
+      .setTimeout(60)
+      .build();
+    const prepared = await server.prepareTransaction(tx);
+    prepared.sign(signer);
+    const sent = await server.sendTransaction(prepared);
+    if (sent.status !== "PENDING" && sent.status !== "DUPLICATE") throw new Error(`verify was not accepted (${sent.status})`);
+    const result = await server.pollTransaction(sent.hash, { attempts: 30 });
+    if (result.status !== rpc.Api.GetTransactionStatus.SUCCESS) throw new Error(`verify ended in ${result.status}`);
+    return sent.hash;
+  }
+
+  return {
+    verify(signer, account) {
+      const run = queue.then(() => submit(signer, account));
+      queue = run.catch(() => undefined);
+      return run;
     },
   };
 }

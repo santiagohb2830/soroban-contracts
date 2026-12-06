@@ -283,6 +283,21 @@ export function createCustomers(config: Config, store: Store, registry: Registry
     return { commitment: commitment(row, chain), fields: readFields(row) };
   }
 
+  // Automated check behind the demo verifier: a donor's own pending submission whose
+  // encrypted dossier decrypts, carries the Ley 1581 consent and recomputes to the hash on Stellar.
+  async function demoCheck(account: string) {
+    const row = await store.customer(account);
+    if (!row || !row.data_hash) throw conflict("Save your dossier and submit it to Stellar first");
+    if (row.kind !== "donor") {
+      throw new ApiError(403, "FORBIDDEN", "The demo verifier only approves donor KYC; the team reviews organizations");
+    }
+    if (!row.consent_at) throw conflict("Accept the Ley 1581 consent before approval");
+    const chain = await chainRecord(account);
+    if (chain?.status !== "Pending" || !matches(row, chain)) throw conflict("No matching pending Stellar submission");
+    const { fields, salt } = readDossier(row);
+    if (dossierHash(row, fields, salt) !== chain.hash) throw conflict("The dossier does not match its Stellar commitment");
+  }
+
   // Public KYB profile. Only served when the verified on-chain hash equals the recomputed commitment.
   async function organization(account: string) {
     const notFound = () => new ApiError(404, "NOT_FOUND", "No verified organization with a matching commitment");
@@ -319,5 +334,5 @@ export function createCustomers(config: Config, store: Store, registry: Registry
     return {};
   }
 
-  return { get, put, ownCommitment, review, remove, organization };
+  return { get, put, ownCommitment, review, remove, organization, demoCheck };
 }

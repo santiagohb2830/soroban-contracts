@@ -6,16 +6,18 @@ import { createAudit } from "./audit.ts";
 import { ApiError } from "./errors.ts";
 import { createAuth } from "./sep10.ts";
 import type { SignerPolicy } from "./sep10.ts";
+import { createJury } from "./jury.ts";
 import { createCustomers } from "./sep12.ts";
-import type { Registry } from "./stellar-registry.ts";
+import type { Registry, RegistryWriter } from "./stellar-registry.ts";
 import type { Store } from "./store.ts";
 import { Networks } from "@stellar/stellar-sdk";
 import { fileURLToPath } from "node:url";
 
-export function createApp(config: Config, store: Store, policy: SignerPolicy, registry: Registry) {
+export function createApp(config: Config, store: Store, policy: SignerPolicy, registry: Registry, writer?: RegistryWriter) {
   const auth = createAuth(config, store, policy);
   const customers = createCustomers(config, store, registry);
   const audit = createAudit(config, store, registry);
+  const jury = createJury(config, customers, audit, writer);
   const app = express();
   app.disable("x-powered-by");
   if (config.trustProxy) app.set("trust proxy", 1);
@@ -26,6 +28,9 @@ export function createApp(config: Config, store: Store, policy: SignerPolicy, re
     const origin = req.get("origin");
     res.set("Cache-Control", "no-store");
     res.set("X-Content-Type-Options", "nosniff");
+    res.set("Referrer-Policy", "no-referrer");
+    res.set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
+    if (config.publicOrigin.startsWith("https:")) res.set("Strict-Transport-Security", "max-age=31536000");
     if (discovery) res.set("Access-Control-Allow-Origin", "*");
     else {
       res.vary("Origin");
@@ -110,6 +115,13 @@ export function createApp(config: Config, store: Store, policy: SignerPolicy, re
     res.json(review);
   });
   app.get("/demo/audit", authenticate, async (_req, res) => res.json(await audit.list(res.locals.account)));
+  app.get("/demo/jury", (_req, res) => res.json(jury.info()));
+  app.post("/demo/jury/approve", authenticate, json, async (req, res) => res.json(await jury.approve(res.locals.account, req.body)));
+  app.get("/", (_req, res) => res.json({
+    service: "Truway SEP-10 / SEP-12 (Stellar Testnet)",
+    stellar_toml: config.publicOrigin + "/.well-known/stellar.toml",
+    portal: config.portalUrl ?? null,
+  }));
   app.get("/organizations/:account", async (req, res) => res.json(await customers.organization(String(req.params.account))));
   app.use((_req, res) => res.status(404).json({ error: "Endpoint not found", code: "NOT_FOUND" }));
 
