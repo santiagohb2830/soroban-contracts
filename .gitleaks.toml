@@ -1,0 +1,21 @@
+# Secret scanning for CI (gitleaks/gitleaks-action). Starts from the default rules.
+title = "soroban-contracts"
+
+[extend]
+useDefault = true
+
+# The default rules do not know Stellar secret seeds. None is committed; keep it that way.
+[[rules]]
+id = "stellar-secret-seed"
+description = "Stellar secret seed"
+regex = '''\bS[A-Z2-7]{55}\b'''
+
+[allowlist]
+description = "Public Stellar identifiers and documented placeholders"
+# Account (G...) and contract (C...) strkeys are public by definition. Evidence and
+# deployment files list them under names such as "signingKey" or "token", which the
+# generic rule would report. Secret seeds start with S and are still detected.
+regexTarget = "secret"
+regexes = ['''^[GC][A-Z2-7]{55}$''']
+# Template with REPLACE_WITH_... values. Real values go in .env, which Git ignores.
+paths = ['''^services/sep12-kyc/env\.example$''']

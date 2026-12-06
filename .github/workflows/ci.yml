@@ -70,6 +70,24 @@ jobs:
       - run: python -m pip install -r scripts/requirements-interop.txt
       - run: python scripts/sep-interop.py --offline
 
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Lists the commits of a pull request. Comments stay off, so no write access.
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history: manual runs scan every commit, pushes scan their range.
+          fetch-depth: 0
+      # Free for repositories owned by a personal account. Rules: .gitleaks.toml.
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: false
+
   build:
     name: Build WASM
     runs-on: ubuntu-latest
