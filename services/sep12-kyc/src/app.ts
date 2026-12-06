@@ -2,6 +2,7 @@ import express from "express";
 import type { NextFunction, Request, Response } from "express";
 import multer from "multer";
 import type { Config } from "./config.ts";
+import { createAudit } from "./audit.ts";
 import { ApiError } from "./errors.ts";
 import { createAuth } from "./sep10.ts";
 import type { SignerPolicy } from "./sep10.ts";
@@ -14,12 +15,14 @@ import { fileURLToPath } from "node:url";
 export function createApp(config: Config, store: Store, policy: SignerPolicy, registry: Registry) {
   const auth = createAuth(config, store, policy);
   const customers = createCustomers(config, store, registry);
+  const audit = createAudit(config, store, registry);
   const app = express();
   app.disable("x-powered-by");
   if (config.trustProxy) app.set("trust proxy", 1);
 
   app.use((req, res, next) => {
-    const discovery = req.path === "/.well-known/stellar.toml" || req.path === "/auth";
+    // Discovery, SEP-10 and the public KYB profile carry no cookies or bearer data, so any origin may read them.
+    const discovery = req.path === "/.well-known/stellar.toml" || req.path === "/auth" || req.path.startsWith("/organizations/");
     const origin = req.get("origin");
     res.set("Cache-Control", "no-store");
     res.set("X-Content-Type-Options", "nosniff");
@@ -68,6 +71,10 @@ export function createApp(config: Config, store: Store, policy: SignerPolicy, re
       `SIGNING_KEY = ${JSON.stringify(config.authSigner.publicKey())}`,
       `WEB_AUTH_ENDPOINT = ${JSON.stringify(config.publicOrigin + "/auth")}`,
       `KYC_SERVER = ${JSON.stringify(config.publicOrigin)}`, "",
+      "[DOCUMENTATION]",
+      `ORG_NAME = ${JSON.stringify("Truway · Portal de identidad (Legacy Ledger)")}`,
+      `ORG_URL = ${JSON.stringify(config.portalUrl ?? config.publicOrigin)}`,
+      `ORG_DESCRIPTION = ${JSON.stringify("Verificación KYC de donantes y KYB de fundaciones con SEP-10 y SEP-12 en Stellar Testnet. Datos ficticios cifrados; solo la huella queda on-chain.")}`, "",
     ].join("\n"));
   });
 
@@ -97,8 +104,13 @@ export function createApp(config: Config, store: Store, policy: SignerPolicy, re
     res.json(await customers.ownCommitment(res.locals.account, req.query));
   });
   app.get("/demo/reviews/:account", authenticate, async (req, res) => {
-    res.json(await customers.review(res.locals.account, String(req.params.account)));
+    const account = String(req.params.account);
+    const review = await customers.review(res.locals.account, account);
+    await audit.record(res.locals.account, account); // Fail closed: no log entry, no dossier.
+    res.json(review);
   });
+  app.get("/demo/audit", authenticate, async (_req, res) => res.json(await audit.list(res.locals.account)));
+  app.get("/organizations/:account", async (req, res) => res.json(await customers.organization(String(req.params.account))));
   app.use((_req, res) => res.status(404).json({ error: "Endpoint not found", code: "NOT_FOUND" }));
 
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {

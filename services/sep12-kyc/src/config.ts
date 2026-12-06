@@ -44,6 +44,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     allowedOrigins.add(origin.origin);
   }
 
+  let portalUrl: string | undefined;
+  if (env.PUBLIC_PORTAL_URL) {
+    const portal = new URL(env.PUBLIC_PORTAL_URL);
+    if (portal.protocol !== "https:" && !(portal.protocol === "http:" && ["localhost", "127.0.0.1"].includes(portal.hostname))) {
+      throw new Error("PUBLIC_PORTAL_URL must be an HTTPS or loopback URL");
+    }
+    portalUrl = portal.href;
+  }
+
   const bind = env.BIND_HOST ?? (loopback ? "127.0.0.1" : "0.0.0.0");
   const localTools = loopback && ["127.0.0.1", "localhost"].includes(bind);
   if ((env.DEMO_DB_DIR || env.RABET_PROBE === "1") && !localTools) {
@@ -55,6 +64,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     bind,
     trustProxy: env.TRUST_PROXY === "1",
     publicOrigin: publicUrl.origin,
+    portalUrl,
     homeDomain: publicUrl.hostname,
     webAuthDomain: publicUrl.host,
     allowedOrigins,
