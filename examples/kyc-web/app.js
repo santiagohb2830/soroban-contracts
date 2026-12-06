@@ -268,10 +268,10 @@ const FIXTURES = {
     { first_name: "Donante", last_name: "Demo", id_type: "CC", id_number: "DEMO-0002", email_address: "donante@example.invalid" },
   ],
   Org: [
-    { "organization.name": "Fundación demo Truway", "organization.VAT_number": "DEMO-NIT-0001",
-      "organization.registration_number": "DEMO-REG-0001", "organization.registered_address": "Dirección ficticia de demo" },
-    { "organization.name": "Fundación demo Truway", "organization.VAT_number": "DEMO-NIT-0002",
-      "organization.registration_number": "DEMO-REG-0001", "organization.registered_address": "Dirección ficticia de demo" },
+    { "organization.name": "Fundación Semillas de Paz (ficticia)", "organization.VAT_number": "900123456-8",
+      "organization.registration_number": "S0098765", "organization.registered_address": "Carrera 7 # 40-62, Bogotá (dirección ficticia)" },
+    { "organization.name": "Fundación Semillas de Paz (ficticia)", "organization.VAT_number": "900654321-0",
+      "organization.registration_number": "S0098765", "organization.registered_address": "Carrera 7 # 40-62, Bogotá (dirección ficticia)" },
   ],
 };
 const LABELS_SEP9 = {

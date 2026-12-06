@@ -17,16 +17,16 @@
   ],
   "organization": [
     {
-      "organization.name": "Fundación demo Truway",
-      "organization.VAT_number": "DEMO-NIT-0001",
-      "organization.registration_number": "DEMO-REG-0001",
-      "organization.registered_address": "Dirección ficticia de demo"
+      "organization.name": "Fundación Semillas de Paz (ficticia)",
+      "organization.VAT_number": "900123456-8",
+      "organization.registration_number": "S0098765",
+      "organization.registered_address": "Carrera 7 # 40-62, Bogotá (dirección ficticia)"
     },
     {
-      "organization.name": "Fundación demo Truway",
-      "organization.VAT_number": "DEMO-NIT-0002",
-      "organization.registration_number": "DEMO-REG-0001",
-      "organization.registered_address": "Dirección ficticia de demo"
+      "organization.name": "Fundación Semillas de Paz (ficticia)",
+      "organization.VAT_number": "900654321-0",
+      "organization.registration_number": "S0098765",
+      "organization.registered_address": "Carrera 7 # 40-62, Bogotá (dirección ficticia)"
     }
   ]
 }
