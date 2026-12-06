@@ -13,6 +13,13 @@
       "id_type": "CC",
       "id_number": "DEMO-0002",
       "email_address": "donante@example.invalid"
+    },
+    {
+      "first_name": "Persona",
+      "last_name": "Sancionada",
+      "id_type": "CC",
+      "id_number": "DEMO-0666",
+      "email_address": "sancionada@example.invalid"
     }
   ],
   "organization": [

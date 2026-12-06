@@ -12,6 +12,7 @@ import { SignJWT, decodeJwt } from "jose";
 import { createApp } from "../src/app.ts";
 import { loadConfig } from "../src/config.ts";
 import { migrate } from "../src/migrate.ts";
+import { normalizeName, screen } from "../src/screening.ts";
 import type { SignerPolicy } from "../src/sep10.ts";
 import { stellarReaders, stellarWriter, type ChainRecord, type Registry, type RegistryWriter } from "../src/stellar-registry.ts";
 import { Store, type Database } from "../src/store.ts";
@@ -758,6 +759,46 @@ test("Demo verifier approves only the caller's own consented, pending donor KYC 
   ctx.records.set(bob.publicKey(), { kind: "organization", status: "Pending", hash: org.dataHash });
   assert.equal((await approve(org.token, "JURADO-2026")).status, 403);
   assert.deepEqual(signed, [account]);
+});
+
+test("Sanctions and PEP screening reaches the verifier, blocks automatic approval and is published for organizations", async (t) => {
+  assert.equal(normalizeName("  PERSÓNA  sancionada (ficticia) "), "persona sancionada");
+  assert.equal(screen("donor", samples.donor[0]).clear, true);
+  const listed = screen("donor", { ...samples.donor[0], id_number: "demo 0777" });
+  assert.deepEqual(listed.hits.map((h) => [h.list, h.match]), [["pep-demo", ["document"]]]);
+
+  const demo = Keypair.random();
+  const juryConfig = loadConfig({
+    DATABASE_URL: "postgresql://unused", PUBLIC_URL: "http://localhost:8787", PORT: "8787",
+    SEP10_SIGNING_SECRET: config.authSigner.secret(), JWT_SECRET: config.jwtKey.toString("base64"),
+    EXPEDIENT_DATA_KEY: config.encryptionKey.toString("base64"), IDENTITY_REGISTRY_ID: registryId,
+    STELLAR_READ_SOURCE: reader.publicKey(), DEMO_VERIFIER_SECRET: demo.secret(), DEMO_JURY_CODE: "JURADO-2026",
+  });
+  const signed: string[] = [];
+  const ctx = await setup(new PGlite(), undefined, juryConfig, { verify: async (_s, account) => { signed.push(account); return "cd".repeat(32); } });
+  t.after(() => ctx.close());
+  const sanctioned = samples.donor.find((d) => d.id_number === "DEMO-0666");
+  assert.ok(sanctioned, "the fixtures include a fictitious sanctioned donor");
+  const { token, dataHash } = await submitted(ctx, alice, "donor", { ...sanctioned, consent_ley_1581: "true" });
+  ctx.records.set(alice.publicKey(), { kind: "donor", status: "Pending", hash: dataHash });
+
+  const refused = await ctx.call("/demo/jury/approve", "POST", token, { code: "JURADO-2026" });
+  assert.equal(refused.status, 409);
+  assert.equal((await refused.json()).code, "SCREENING_HIT");
+  assert.deepEqual(signed, []);
+
+  const tokenV = await ctx.login(verifier);
+  const review = await (await ctx.call(`/demo/reviews/${alice.publicKey()}`, "GET", tokenV)).json();
+  assert.equal(review.screening.clear, false);
+  assert.deepEqual(review.screening.hits.map((h: { list: string; match: string[] }) => [h.list, h.match]),
+    [["sanciones-demo", ["name", "document"]]]);
+
+  const org = await submitted(ctx, bob, "organization");
+  ctx.records.set(bob.publicKey(), { kind: "organization", status: "Verified", hash: org.dataHash });
+  const profile = await (await ctx.call(`/organizations/${bob.publicKey()}`)).json();
+  assert.equal(profile.screening.clear, true);
+  assert.equal(profile.screening.lists.length, 2);
+  assert.equal("hits" in profile.screening, false);
 });
 
 test("Without a demo verifier the jury endpoints stay closed, and the API sends hardening headers", async (t) => {

@@ -1,0 +1,21 @@
+{
+  "notice": "Listas ficticias para la demo. No contienen personas ni entidades reales. En producción se consultan las listas oficiales (ONU, OFAC SDN, PEP según el Decreto 830 de 2021) mediante un proveedor de SARLAFT.",
+  "version": "demo-2026-12-06",
+  "lists": [
+    {
+      "id": "sanciones-demo",
+      "name": "Sanciones internacionales (ficticia, al estilo ONU / OFAC SDN)",
+      "entries": [
+        { "name": "Persona Sancionada", "id_number": "DEMO-0666" },
+        { "name": "Fundación Fachada (ficticia)", "tax_id": "900999999-1" }
+      ]
+    },
+    {
+      "id": "pep-demo",
+      "name": "Personas expuestas políticamente (ficticia, Decreto 830 de 2021)",
+      "entries": [
+        { "name": "Funcionaria Pública Demo", "id_number": "DEMO-0777" }
+      ]
+    }
+  ]
+}

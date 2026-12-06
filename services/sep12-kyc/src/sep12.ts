@@ -2,6 +2,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID }
 import { readFileSync } from "node:fs";
 import type { Config } from "./config.ts";
 import { ApiError, bad, conflict, missing, unavailable } from "./errors.ts";
+import { screen } from "./screening.ts";
 import { isAccount } from "./sep10.ts";
 import type { Customer, Kind, Store } from "./store.ts";
 import type { ChainRecord, Registry } from "./stellar-registry.ts";
@@ -280,7 +281,8 @@ export function createCustomers(config: Config, store: Store, registry: Registry
     if (!row) throw missing();
     const chain = await chainRecord(account);
     if (chain?.status !== "Pending" || !matches(row, chain)) throw conflict("No matching pending Stellar submission");
-    return { commitment: commitment(row, chain), fields: readFields(row) };
+    const fields = readFields(row);
+    return { commitment: commitment(row, chain), fields, screening: screen(row.kind, fields) };
   }
 
   // Automated check behind the demo verifier: a donor's own pending submission whose
@@ -296,6 +298,10 @@ export function createCustomers(config: Config, store: Store, registry: Registry
     if (chain?.status !== "Pending" || !matches(row, chain)) throw conflict("No matching pending Stellar submission");
     const { fields, salt } = readDossier(row);
     if (dossierHash(row, fields, salt) !== chain.hash) throw conflict("The dossier does not match its Stellar commitment");
+    // Sanctions / PEP screening: a possible match is never auto-approved; a human verifier decides.
+    if (!screen(row.kind, fields).clear) {
+      throw new ApiError(409, "SCREENING_HIT", "Possible sanctions or PEP list match: a human verifier must review this dossier");
+    }
   }
 
   // Public KYB profile. Only served when the verified on-chain hash equals the recomputed commitment.
@@ -311,6 +317,7 @@ export function createCustomers(config: Config, store: Store, registry: Registry
     const dataHash = createHash("sha256").update(text, "utf8").digest("hex");
     if (dataHash !== chain.hash) throw notFound();
     const sorted = sortedFields(fields);
+    const { provider, version, checkedAt, lists, clear } = screen(row.kind, fields);
     return {
       account,
       fields: sorted,
@@ -322,6 +329,7 @@ export function createCustomers(config: Config, store: Store, registry: Registry
       dataHash,
       onchain: { status: chain.status, dataHash: chain.hash, verifier: chain.verifier ?? null, updatedLedger: chain.updatedLedger ?? null },
       matches: true,
+      screening: { provider, version, checkedAt, lists, clear },
     };
   }
 
