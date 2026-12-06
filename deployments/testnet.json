@@ -61,6 +61,32 @@
       "build_verified": false
     }
   },
+  "demo_instances": {
+    "unified_kyc_kyb": {
+      "purpose": "Unified Testnet KYC/KYB and native XLM demo with fictional accounts.",
+      "source_commit": "511ed051e2b531b24ad470b8fc54a9ba03da83b9",
+      "validated_at": "2026-12-06T04:08:39.754Z",
+      "registry": {
+        "contract_id": "CBTT5JDLWVPLRPQQWSTZU2I4AOXEWVQVDGN44RLQL7BGQIOTPJ3FPUS3",
+        "wasm_hash": "bda1c51f609d061769a654deaaedc86e8de2a2b4ad392fc819ad0a62d6ff8c4b",
+        "deployment_tx": "eacb1a02934863f4dd600eb2ed0efc48a07b3f828fc8ad15386e1bb4b434b267",
+        "from_ledger": 6101283
+      },
+      "verified_donations": {
+        "contract_id": "CD6VQVPK7GIT3CMNZ2QEZ2KMSOSOQ4MKHSO7FOTZYTKDIXAWMP3XCPDZ",
+        "wasm_hash": "8cb30d88e77a605354453839ef08e8e908d3992722668fe896fd376f3fba4828",
+        "deployment_tx": "45b6b222d0cd30661d9b10c3e7f9958cac85c371c5b5f0753f1245bd9f3a0943",
+        "token": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+        "token_symbol": "XLM"
+      },
+      "admin": "GBJSZH7UJEALNQUOFTNMERA5XOAYHWQNEAEZBQQJWMWB6KIWUZL2DV2H",
+      "verifier": "GA6SB2S56LIPTPPIYH6BZAJAGQVYTNFEQF7FEQO5GSX6QMS7RU5HD77R",
+      "organization": "GBWCQYDJN2WVRNHF5OLZY47FAJVZDOWJL4GFIXTDWAEKIU77SIORLQV2",
+      "evidence": "services/sep12-kyc/evidence/unified-demo.json",
+      "portal_url": null,
+      "backend_url": null
+    }
+  },
   "retired": {
     "budget-treasury-v0.3-demo": {
       "contract_id": "CAZUXWWW6IH2C233RZQETGPBGYPZ2JKF2PNQCS4IFSQRQEOKDEKP3YJF",

@@ -61,6 +61,14 @@ member. Details in [`docs/architecture.md`](docs/architecture.md).
 The [Testnet demo guide](docs/demo-competitiva-testnet.md) covers preflight, SEP-10/SEP-12
 and a token donation gated by both identities.
 
+The [unified Testnet deployment guide](docs/deploy-unified-demo.md) gives the
+portal configuration and explains how to reproduce the full SEP and donation
+flow. The [Testnet manifest](deployments/testnet.json) records the separate
+registry and donation contract IDs. The [public evidence](services/sep12-kyc/evidence/unified-demo.json)
+includes the successful transfer and the before-and-after balances for the
+simulated rejections. Public portal and API URLs will be recorded in the
+manifest when their deployment is verified.
+
 ## Verify a record
 
 No account and no permission are needed. With the [Stellar CLI](https://developers.stellar.org/docs/tools/cli):
