@@ -326,7 +326,7 @@ function renderSummary() {
   if (!st.tx) resetStages(); else ["sign", "send", "confirm"].forEach((n) => stage(n, "done"));
   $("sKind").textContent = st.kind === "Org" ? "Organización · KYB (submit_kyb)" : "Donante · KYC (submit_kyc)";
   $("sAddr").textContent = st.account || "Conecta tu wallet";
-  $("sHash").textContent = st.hash || "—";
+  $("sHash").textContent = st.hash ? st.hash + (st.revision ? "  (revisión " + st.revision + ")" : "") : "—";
   $("sContract").textContent = CONTRACT_ID;
 }
 $("submit").onclick = async () => {
@@ -334,8 +334,13 @@ $("submit").onclick = async () => {
   if (!st.account || !window.rabet) { msg("msg4", "Primero conecta tu wallet en el paso 1.", "bad"); return; }
   if (!st.hash) { msg("msg4", "Genera tu huella en el paso 3.", "bad"); return; }
   const btn = $("submit"); busy(btn, true);
-  msg("msg4", "Revisa la ventana de Rabet y firma la solicitud…");
   try {
+    // The dossier may have changed since step 3: re-read the commitment first.
+    await ensureSession();
+    const c = await truwayApi.commitment(st.customerId);
+    if (c.contractId !== CONTRACT_ID) throw new Error("El servicio de identidad usa otro contrato. Vuelve al paso 3.");
+    if (c.dataHash !== st.hash) { st.hash = c.dataHash; st.revision = c.revision; save(); renderSummary(); }
+    msg("msg4", "Revisa la ventana de Rabet y firma la solicitud…");
     const bytes = new Uint8Array(st.hash.match(/../g).map((h) => parseInt(h, 16)));
     const method = st.kind === "Org" ? "submit_kyb" : "submit_kyc";
     resetStages();
