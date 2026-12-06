@@ -879,6 +879,8 @@ $("donate").onclick = async () => {
   } catch (e) {
     const m = errText(e).match(/Error\(Contract, #(\d+)\)/);
     msg("msgD", m && DONATION_ERRORS[m[1]] ? DONATION_ERRORS[m[1]] : explain(e), "bad");
+    // The contract just refused this identity: refresh the status card so it shows the revocation.
+    if (m && m[1] === "2") $("check").click();
   } finally { busy(btn, false); }
 };
 
