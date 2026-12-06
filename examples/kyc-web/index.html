@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com chrome-extension:; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <title>truway · Portal de identidad</title>
 <link rel="icon" href="assets/truway-mark.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -46,6 +48,8 @@
   </aside>
 
   <main>
+    <div class="banner" id="cfgBanner" role="status" hidden></div>
+    <div class="banner" id="wake" role="status" aria-live="polite" hidden></div>
     <!-- 01 Conexión y contexto -->
     <section class="view" data-view="1" aria-labelledby="h1">
       <p class="eyebrow r">Identidad digital · Donaciones</p>
@@ -56,13 +60,20 @@
         <p>Cada solicitud se firma con tu propia dirección Stellar. Nadie más puede registrarse en tu nombre.</p>
         <div class="wallet" id="wallet">
           <span class="wlogo"><img src="assets/rabet.png" alt="Rabet"></span>
-          <span class="wtext"><b>Rabet</b><span class="wstate" id="walletState"><i></i><span>Buscando la extensión…</span></span></span>
+          <span class="wtext"><b>Rabet <span class="wtag">Wallet real</span></b><span class="wstate" id="walletState"><i></i><span>Buscando la extensión…</span></span></span>
           <button class="btn" id="connect"><span>Conectar</span><i class="spin"></i></button>
         </div>
+        <div class="wallet demo" id="demoWallet">
+          <span class="wlogo" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26"><circle cx="8" cy="14" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M11.5 11 L20 3 M16.5 6.5 L19 9 M14.5 8.5 L16.5 10.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+          <span class="wtext"><b>Probar sin wallet <span class="wtag">Sin instalar nada</span></b><span class="wstate" id="demoState"><i></i><span>Cuenta de prueba temporal de Testnet, sin dinero real</span></span></span>
+          <button class="btn ghost" id="demoConnect"><span>Probar sin wallet</span><i class="spin"></i></button>
+        </div>
+        <p class="demo-note" id="demoNote" hidden>Esta es una <b>cuenta de prueba temporal de Testnet, sin dinero real</b>. Su clave se crea en tu navegador y vive solo en esta pestaña; al cerrarla se pierde. <button type="button" class="linkbtn" id="demoForget">Olvidar cuenta</button></p>
         <ul class="facts">
           <li>Red de prueba de Stellar</li>
           <li>Sin dinero real</li>
           <li>Datos cifrados; a Stellar solo va la huella</li>
+          <li>Inicio de sesión SEP-10, expediente SEP-12</li>
         </ul>
         <div class="help" id="noRabet">
           <b>Primero instala Rabet</b>
@@ -89,7 +100,18 @@
         <div class="info r"><span class="num">02</span><b>Trazabilidad</b><p>Cambios de estado auditables en Stellar.</p></div>
         <div class="info r"><span class="num">03</span><b>Verificación</b><p>Aprobación por un verificador autorizado.</p></div>
       </div>
-      <button class="link-card r" data-goto-lookup><span><b>Consulta pública</b><span>Comprueba el estado de cualquier dirección Stellar, sin conectar una wallet.</span></span><em class="go">Consultar</em></button>
+      <button class="link-card r" data-goto-lookup><span><b>Consulta pública</b><span>Revisa la fundación que recibe las donaciones (NIT, KYB y huella) y el estado de cualquier dirección, sin conectar una wallet.</span></span><em class="go">Consultar</em></button>
+
+      <div class="card r sees" aria-labelledby="hSees">
+        <h2 id="hSees">Qué ve <em>cada quien</em></h2>
+        <p>El expediente se guarda cifrado (AES-256-GCM) fuera de la cadena. En Stellar solo quedan la huella con sal, el estado, el verificador y el ledger.</p>
+        <div class="sees-grid">
+          <div><b>Donante</b><p>Su estado, qué campos entregó y quién consultó su expediente. Puede eliminarlo cuando quiera.</p></div>
+          <div><b>Fundación</b><p>Su propio expediente KYB. Si está verificada, publica nombre, NIT y matrícula con la sal para que cualquiera recalcule la huella. No ve datos de los donantes.</p></div>
+          <div><b>Verificador</b><p>Necesita el rol de verificador en el contrato y su propia sesión SEP-10. Solo abre expedientes con una solicitud pendiente, y cada consulta queda en un registro encadenado.</p></div>
+          <div><b>Público</b><p>Estado, huella, verificador, ledger y eventos en Stellar. Nunca nombres ni documentos de personas.</p></div>
+        </div>
+      </div>
     </section>
 
     <!-- 02 Tipo de identidad -->
@@ -111,11 +133,12 @@
       <div class="card r">
         <div class="row"><h2 id="formTitle">Organización (KYB)</h2><button class="switch" id="switchKind">Donante (KYC)</button></div>
         <div class="fields" id="fields"></div>
+        <label class="consent"><input type="checkbox" id="consent"><span>Autorizo el tratamiento de estos datos de prueba según la <b>Ley 1581 de 2012 (Habeas Data)</b>, solo para verificar mi identidad en esta demostración. Puedo consultarlos, corregirlos y eliminarlos desde el paso 5.</span></label>
         <div class="hashbox" id="hashbox"><div class="hb-head"><b>Huella SHA-256</b><span class="lock">Solo la huella va a Stellar</span></div><span class="mono" id="hash">—</span></div>
         <button class="btn" id="toSign"><span>Guardar expediente y obtener huella</span><i class="spin"></i></button>
         <div class="msg" id="msg3" role="status"></div>
       </div>
-      <p class="fine r">El siguiente paso solicita la firma de la transacción en Rabet.</p>
+      <p class="fine r">En el siguiente paso firmas la transacción con tu wallet o con tu cuenta de prueba.</p>
     </section>
 
     <!-- 04 Firma y envío -->
@@ -131,11 +154,11 @@
           <dt>Contrato</dt><dd class="mono" id="sContract">—</dd>
         </dl>
         <ol class="stages" id="stages" aria-label="Progreso del envío">
-          <li data-s="sign"><i></i>Firma en Rabet</li>
+          <li data-s="sign"><i></i><span id="stageSign">Firma en Rabet</span></li>
           <li data-s="send"><i></i>Envío a Stellar</li>
           <li data-s="confirm"><i></i>Confirmación</li>
         </ol>
-        <button class="btn" id="submit"><span>Firmar con Rabet y enviar</span><i class="spin"></i></button>
+        <button class="btn" id="submit"><span data-signer-label="Firmar con {} y enviar">Firmar con Rabet y enviar</span><i class="spin"></i></button>
         <div class="msg" id="msg4" role="status"></div>
       </div>
     </section>
@@ -168,6 +191,7 @@
           <h3>Evidencia</h3>
           <dl class="sum">
             <dt>Expediente (SEP-12)</dt><dd id="apiStatus">—</dd>
+            <dt>Campos entregados</dt><dd id="apiFields">—</dd>
             <dt>Huella del expediente</dt><dd class="mono" id="hApi">—</dd>
             <dt>Huella en Stellar</dt><dd class="mono" id="hChain">—</dd>
             <dt>Comparación</dt><dd><span class="badge" id="hMatch">—</span></dd>
@@ -177,24 +201,45 @@
         </div>
       </div>
 
+      <div class="card r" id="privacyCard" hidden>
+        <h2>Tus <em>datos</em></h2>
+        <p>Tu expediente está cifrado (AES-256-GCM) en el servicio de identidad. En Stellar solo quedan la huella con sal y el estado: sin el expediente y su sal, la huella no revela nada.</p>
+        <div id="auditWrap">
+          <h3>Quién consultó mis datos</h3>
+          <div id="auditBox" class="audit"><p class="meta">Cada vez que un verificador abre tu expediente queda una entrada en un registro encadenado.</p></div>
+        </div>
+        <div class="btns">
+          <button class="btn ghost" id="auditLoad"><span>Ver quién consultó mis datos</span><i class="spin"></i></button>
+          <button class="btn danger" id="erase"><span>Eliminar mis datos</span><i class="spin"></i></button>
+        </div>
+        <div class="msg" id="msgP" role="status"></div>
+      </div>
+
+      <div class="card r" id="trustCard">
+        <h2>La fundación que <em>recibe</em></h2>
+        <p>Antes de donar, comprueba a quién llega el dinero. El destino se lee del contrato en Stellar y la huella del expediente KYB se recalcula en tu navegador.</p>
+        <div id="trustBox" aria-live="polite"><p class="meta">Leyendo el contrato de donaciones…</p></div>
+      </div>
+
       <div class="card r" id="donateCard">
         <h2>Donar con <em>identidad verificada</em></h2>
         <p>El contrato <span class="mono" id="dContract">—</span> solo transfiere si el donante tiene KYC verificado y la organización tiene KYB verificado. Si no, la transacción se rechaza y no se mueve ningún fondo.</p>
         <dl class="sum">
-          <dt>Organización</dt><dd><span class="mono" id="dOrg">—</span> <span class="badge" id="dOrgState">—</span></dd>
+          <dt>Destino fijado en el contrato</dt><dd><span class="mono" id="dOrg">—</span> <span class="badge" id="dOrgState">—</span></dd>
           <dt>Tú (donante)</dt><dd><span class="badge" id="dMeState">—</span></dd>
           <dt>Saldo de la organización</dt><dd class="mono" id="dBalance">—</dd>
         </dl>
         <div class="lookup">
           <div class="field"><label for="dAmount">Monto (XLM de prueba)</label><input id="dAmount" value="10" inputmode="decimal" autocomplete="off"></div>
-          <button class="btn" id="donate"><span>Donar con Rabet</span><i class="spin"></i></button>
+          <button class="btn" id="donate"><span data-signer-label="Donar con {}">Donar con Rabet</span><i class="spin"></i></button>
         </div>
         <div class="msg" id="msgD" role="status"></div>
+        <div class="btns" id="certRow" hidden><button class="btn ghost" id="certOpen"><span>Ver certificado</span></button></div>
       </div>
 
       <div class="card r" id="verifierCard" hidden>
         <h2>Panel del <em>verificador</em></h2>
-        <p>Tu dirección está autorizada como verificador. Revisa el expediente cifrado del servicio de identidad y firma la decisión con Rabet: queda registrada en Stellar.</p>
+        <p>Tu dirección está autorizada como verificador. Revisa el expediente cifrado del servicio de identidad y firma la decisión con tu wallet: queda registrada en Stellar. Cada consulta del expediente queda en el registro de accesos.</p>
         <div class="field"><label for="vAddr">Dirección Stellar (G…)</label><input id="vAddr" placeholder="G…" autocomplete="off" spellcheck="false"></div>
         <button class="btn ghost" id="vLoad"><span>Revisar expediente (SEP-12)</span><i class="spin"></i></button>
         <div class="review" id="vReview" hidden></div>
@@ -208,7 +253,7 @@
 
       <div class="card dark r" id="lookupCard">
         <h2>Consultar <em>otra cuenta</em></h2>
-        <p>Cualquiera puede comprobar un sello, sin cuenta ni permisos.</p>
+        <p>Cualquiera puede comprobar un sello, sin cuenta ni permisos. Si la dirección es de una organización verificada, también verás su perfil público y la huella recalculada.</p>
         <div class="lookup">
           <div class="field"><label for="anyAddr">Dirección Stellar (G…)</label><input id="anyAddr" placeholder="Introduce una dirección pública" autocomplete="off" spellcheck="false"></div>
           <button class="btn light" id="anyCheck"><span>Consultar sello</span><i class="spin"></i></button>
@@ -220,12 +265,20 @@
   </main>
 </div>
 
+<dialog class="cert" id="cert" aria-labelledby="certTitle">
+  <div class="cert-body" id="certBody"></div>
+  <div class="btns cert-actions">
+    <button class="btn" id="certPrint"><span>Imprimir / Guardar PDF</span></button>
+    <button class="btn ghost" id="certClose"><span>Cerrar</span></button>
+  </div>
+</dialog>
+
 <footer>
   <span>truway · Prototipo de verificación KYC y KYB · <a id="contractLink" target="_blank" rel="noopener">contrato identity-registry</a></span>
   <span class="pw"><img src="assets/stellar.svg" alt="Stellar">Powered by Stellar · Testnet</span>
 </footer>
 
-<script src="https://unpkg.com/@stellar/stellar-sdk/dist/stellar-sdk.min.js"></script>
+<script src="https://unpkg.com/@stellar/stellar-sdk@17.5.0/dist/stellar-sdk.min.js" integrity="sha384-aNdKfB2RHoGc/Ywyjf+Uuen9CehQ/YPSLNiD8kYm1EyaTmGwXOwKeou7PYdo1rqm" crossorigin="anonymous"></script>
 <script src="config.js"></script>
 <script src="api.js"></script>
 <script src="app.js"></script>

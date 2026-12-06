@@ -351,3 +351,99 @@ footer a { color: var(--gris); }
 .card.dark .txlink { color: #9fb3ff; }
 .result .timeline { margin-top: 10px; }
 #fix[hidden], #vReview[hidden], #donateCard[hidden] { display: none !important; }
+
+/* Wallet options (step 1): Rabet and the temporary Testnet account */
+.wallet + .wallet { margin-top: 10px; }
+.wtag { display: inline-block; vertical-align: middle; margin-left: 6px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.1em;
+        text-transform: uppercase; color: var(--azul); background: var(--azul-suave); padding: 2px 8px; border-radius: var(--pill); }
+.wallet.demo .wlogo { color: var(--azul-profundo); }
+.demo-note { font-size: 13px; color: var(--gris); margin: 12px 0 0; padding: 12px 14px; border-radius: var(--r-in);
+             background: var(--warn-bg); }
+.demo-note[hidden] { display: none; }
+.linkbtn { background: none; border: 0; padding: 0; color: var(--azul); font-weight: 700; cursor: pointer; text-decoration: underline;
+           text-underline-offset: 3px; }
+.linkbtn:hover { color: var(--azul-hover); }
+
+/* Banners: configuration and server wake-up */
+.banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; border-radius: var(--r-in); padding: 12px 16px;
+          margin-bottom: 16px; font-size: 14px; font-weight: 600; background: var(--azul-suave); color: var(--azul-profundo); }
+.banner[hidden] { display: none; }
+.banner.warn { background: var(--warn-bg); color: var(--warn); }
+.banner.bad { background: var(--bad-bg); color: var(--bad); }
+.banner.ok { background: var(--ok-bg); color: var(--ok); }
+.banner .dot { width: 10px; height: 10px; border-radius: 50%; background: currentColor; flex: none; animation: blink 1s ease-in-out infinite; }
+.banner.ok .dot, .banner.bad .dot, .banner.warn .dot { animation: none; }
+.banner .linkbtn { color: inherit; }
+
+/* "Qué ve cada quien" (step 1) */
+.sees-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.sees-grid > div { border: 1px solid var(--linea); border-radius: var(--r-in); padding: 14px; background: var(--papel); }
+.sees-grid b { display: block; font-size: 14px; margin-bottom: 4px; }
+.sees-grid p { margin: 0; font-size: 12.5px; }
+.cols3 + .link-card { margin-bottom: 18px; }
+
+/* Consent (step 3) */
+.consent { display: flex; gap: 12px; align-items: flex-start; font-size: 13.5px; color: var(--gris); margin: 0 0 18px; padding: 14px 16px;
+           border: 1px solid var(--linea-2); border-radius: var(--r-in); cursor: pointer; }
+.consent input { width: 18px; height: 18px; margin: 2px 0 0; flex: none; accent-color: var(--azul); }
+.consent b { color: var(--tinta); }
+
+/* Foundation trust card (step 5 and public lookup) */
+.trust .entity { font-size: 22px; }
+.trust dl.sum { margin-bottom: 14px; }
+.trust .links { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; }
+.trust .proof { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; border-radius: var(--r-in);
+                background: var(--papel); margin: 0 0 14px; font-size: 13px; }
+.trust .proof.ok { background: var(--ok-bg); color: var(--ok); font-weight: 700; }
+.trust .proof.bad { background: var(--bad-bg); color: var(--bad); font-weight: 700; }
+.trust details { font-size: 12.5px; color: var(--gris); margin: 0 0 14px; }
+.trust details summary { cursor: pointer; font-weight: 700; color: var(--tinta); }
+.trust details .mono { display: block; margin-top: 6px; }
+.alert { border-radius: var(--r-in); padding: 12px 16px; margin: 0 0 14px; font-size: 14px; font-weight: 700;
+         background: var(--bad-bg); color: var(--bad); border: 1px solid rgba(180, 35, 24, 0.35); }
+.card.dark .trust .entity, .card.dark .trust dl.sum dd { color: #fff; }
+.card.dark .trust dl.sum, .card.dark .trust dl.sum dt, .card.dark .trust dl.sum dd { border-color: rgba(255, 255, 255, 0.14); }
+.card.dark .trust dl.sum dt, .card.dark .trust details { color: rgba(242, 242, 240, 0.7); }
+.card.dark .trust details summary { color: #fff; }
+.card.dark .trust .proof { background: rgba(255, 255, 255, 0.06); }
+.card.dark .trust .proof.ok { background: rgba(21, 128, 61, 0.22); color: #9BE3B4; }
+.card.dark .trust .proof.bad { background: rgba(240, 127, 114, 0.14); color: #FFB4AA; }
+.card.dark .trust a { color: #9fb3ff; }
+.card.dark .badge.ok { background: rgba(21, 128, 61, 0.25); color: #9BE3B4; }
+.card.dark .badge.bad { background: rgba(240, 127, 114, 0.18); color: #FFB4AA; }
+.result .trust { margin-top: 12px; }
+.badge.warn { background: var(--warn-bg); color: var(--warn); }
+
+/* Privacy card (step 5) */
+#privacyCard h3 { font-size: 13px; letter-spacing: .04em; text-transform: uppercase; margin: 6px 0 8px; }
+.audit .timeline li { grid-template-columns: 180px 1fr; }
+#privacyCard[hidden], #certRow[hidden] { display: none !important; }
+
+/* Donation certificate */
+.cert { border: 0; border-radius: var(--r-card); padding: 0; width: min(720px, calc(100vw - 32px)); max-height: calc(100vh - 32px);
+        box-shadow: var(--shadow-up); color: var(--tinta); }
+.cert::backdrop { background: rgba(4, 11, 36, 0.55); }
+.cert-body { padding: 32px 32px 8px; }
+.cert-body header { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+.cert-body header img { width: 28px; height: 28px; }
+.cert-body header b { font-size: 22px; font-weight: 800; letter-spacing: -0.04em; }
+.cert-body h2 { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; margin: 0 0 4px; }
+.cert-body .sub { color: var(--gris); margin: 0 0 18px; font-size: 14px; }
+.cert-body .legal { font-size: 12px; color: var(--gris); border-top: 1px solid var(--linea); padding-top: 12px; margin: 0 0 8px; }
+.cert-actions { padding: 0 32px 28px; margin-top: 8px; }
+@media print {
+  body { background: #fff; min-height: 0; display: block; }
+  body > *:not(.cert) { display: none !important; }
+  .cert { position: static; display: block; width: auto; max-height: none; box-shadow: none; border-radius: 0; }
+  .cert::backdrop { display: none; }
+  .cert-actions { display: none; }
+  .cert-body { padding: 0; }
+  .cert a { color: var(--tinta); text-decoration: none; }
+  .cert a::after { content: " (" attr(href) ")"; font-family: var(--mono); font-size: 9px; word-break: break-all; }
+}
+
+@media (max-width: 900px) {
+  .sees-grid { grid-template-columns: 1fr 1fr; }
+  .audit .timeline li { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) { .sees-grid { grid-template-columns: 1fr; } }
