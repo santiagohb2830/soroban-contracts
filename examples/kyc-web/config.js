@@ -1,15 +1,15 @@
-// Use shared Testnet defaults on the public site and preserve the local demo defaults.
-const PUBLIC_PORTAL = location.origin === "https://truway-portal-testnet.onrender.com";
-const PORTAL_DEFAULTS = PUBLIC_PORTAL ? {
-  api: "https://truway-sep-testnet.onrender.com",
-  contract: "CBTT5JDLWVPLRPQQWSTZU2I4AOXEWVQVDGN44RLQL7BGQIOTPJ3FPUS3",
-  donations: "CD6VQVPK7GIT3CMNZ2QEZ2KMSOSOQ4MKHSO7FOTZYTKDIXAWMP3XCPDZ",
-  reader: "GBJSZH7UJEALNQUOFTNMERA5XOAYHWQNEAEZBQQJWMWB6KIWUZL2DV2H",
-  organization: "GBWCQYDJN2WVRNHF5OLZY47FAJVZDOWJL4GFIXTDWAEKIU77SIORLQV2",
-} : {
-  api: "http://127.0.0.1:8787",
-  contract: "CCQA4TBJXJUE7BUNGNQVXC2EFZKBE3RYXU7DIZDT7AFX4UUZG6NGMQWB",
-  donations: "CBORGUTGMGJJQGOC2MR7VSLWH77FH7WKIKOU4CBHVTNDHOJVF6S4OJ",
-  reader: "GC2CQKPAJXJCFGYTM5X3KLDG3CXHVI7X2EHGDFKTK2IOB3L6LWGWFV46",
-  organization: "GCUZNA6V4US562P2SNYHLID2FH2Z4GHF3AKWUNQJFMCQWN2D6FZBUPRI",
+// Deployment settings for the portal (team Testnet instance on Render). The URL can override api, registry (?contract=),
+// donations and org; the override is remembered and `=default` returns to these.
+window.TRUWAY_CONFIG = {
+  // Origin of the SEP-10 / SEP-12 service (services/sep12-kyc), without a trailing slash.
+  api: "https://truway-kyc-api.onrender.com",
+  // identity-registry contract (C…).
+  registry: "CBYP4E4WI77LUWM6H2PQD7KIFJGBA6A7TRHSERHMYTIOVAPYNIDDXFWB",
+  // verified-donations contract (C…).
+  donations: "CACGUSMGPL6K3AI6VH5HA7B7YA4RIAHKMGR5RLJB6IO3ZHU23DZEB4TW",
+  // Organisation account (G…) that the donations contract pays.
+  org: "GCJ7KGW4OB6TJOBBM5GHEPHRZCVMZOTHVERI7GVNCYFK53HGGPSJL3NP",
+  // Any funded Testnet account (G…) used as the source of read-only simulations. It signs nothing.
+  reader: "GAP2ZHSAJRL73GYMQSXUFDTV3ADOL2JD7AXY2TK3U3PBTLFVK5W6UL3X",
+  network: "testnet",
 };
