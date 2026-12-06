@@ -270,8 +270,14 @@ dl.sum dt { color: var(--gris); }
 .msg.bad { background: var(--bad-bg); color: var(--bad); }
 .msg.ok { background: var(--ok-bg); color: var(--ok); }
 .msg.info { background: var(--azul-suave); color: var(--azul-profundo); }
-.ask { margin: 10px 0 0; font-size: 14px; color: var(--gris); }
+.ask { margin-top: 12px; font-size: 14px; color: var(--gris); }
+.ask p { margin: 0 0 10px; }
+.ask b { color: var(--tinta); }
 .ask a { color: var(--azul); font-weight: 700; }
+.ask-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.ask-row input { flex: 1 1 180px; min-width: 0; font: 600 14px var(--mono); padding: 10px 14px; border: 1px solid var(--linea-2);
+  border-radius: var(--pill); background: var(--blanco); color: var(--tinta); }
+.ask-row input:focus { outline: 2px solid var(--azul); outline-offset: 1px; }
 .card.dark .msg.bad { background: rgba(240, 127, 114, 0.14); color: #FFB4AA; }
 .card.shake { animation: shake .4s var(--ease); }
 @keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }

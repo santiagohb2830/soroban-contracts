@@ -186,9 +186,19 @@
           </div>
         </div>
         <div class="msg" id="msg5" role="status"></div>
-        <p class="ask" id="ask" hidden>En esta demo, una persona del equipo aprueba cada solicitud con la wallet del verificador.
-          <a id="askLink" target="_blank" rel="noopener">Pide la aprobación en GitHub</a>: el aviso ya lleva tu dirección pública y nada más.
-          Cuando te aprueben, pulsa “¿Ya estoy verificado?”.</p>
+        <div class="ask" id="ask" hidden>
+          <div id="juryBox" hidden>
+            <p><b>¿Eres jurado?</b> Apruébate sin esperar a nadie. Escribe el código de jurado que está en el README y pulsa el botón.
+              El verificador de demo comprueba que tu expediente cifrado coincide con la huella en Stellar y firma la aprobación con su propia cuenta.</p>
+            <div class="ask-row">
+              <input id="juryCode" type="text" autocomplete="off" spellcheck="false" maxlength="64" placeholder="Código de jurado" aria-label="Código de jurado">
+              <button class="btn" id="juryGo" type="button"><span>Aprobar con el verificador de demo</span><i class="spin"></i></button>
+            </div>
+          </div>
+          <p class="ask-alt">¿Prefieres la revisión de una persona? <a id="askLink" target="_blank" rel="noopener">Pide la aprobación en GitHub</a>:
+            el aviso ya lleva tu dirección pública y nada más. Una persona del equipo te aprueba con la wallet del verificador.
+            Cuando te aprueben, pulsa “¿Ya estoy verificado?”.</p>
+        </div>
         <button class="btn ghost" id="fix" hidden><span>Corregir expediente y reenviar</span></button>
         <div class="evidence">
           <h3>Evidencia</h3>

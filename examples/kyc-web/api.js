@@ -182,6 +182,8 @@ const api = {
   commitment: (id) => apiFetch("/demo/customer/commitment?id=" + encodeURIComponent(id)),
   review: (account) => apiFetch("/demo/reviews/" + encodeURIComponent(account)),
   audit: () => apiFetch("/demo/audit"),
+  jury: () => apiFetch("/demo/jury", { auth: false }),
+  approveAsJury: (code) => apiFetch("/demo/jury/approve", { method: "POST", body: { code } }),
   organization: (account) => apiFetch("/organizations/" + encodeURIComponent(account), { auth: false }),
 };
 window.truwayApi = api;

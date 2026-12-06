@@ -482,7 +482,9 @@ $("check").onclick = async () => {
     const seal = $("seal"), verified = rec && rec.status === "Verified";
     if (verified && !seal.classList.contains("on")) { seal.classList.add("on"); }
     if (!verified) seal.classList.remove("on");
-    $("myVerifier").textContent = rec && rec.verifier ? "Verificador autorizado: " + short(rec.verifier) : "Verificador: en espera de revisión";
+    $("myVerifier").textContent = rec && rec.verifier
+      ? "Verificador autorizado: " + short(rec.verifier) + ((await juryInfo()).verifier === rec.verifier ? " (verificador de demo para jurados)" : "")
+      : "Verificador: en espera de revisión";
     // Hash on Stellar vs the hash the backend committed for this dossier.
     const onChain = rec ? hexOf(rec.data_hash) : null;
     $("hChain").textContent = onChain || "—";
@@ -508,7 +510,7 @@ $("check").onclick = async () => {
     else if (!rec) msg("msg5", "Esta cuenta aún no tiene registro. Completa los pasos 2 a 4.", "info");
     else if (rec.status === "Pending") msg("msg5", "Tu solicitud está en revisión. El verificador debe aprobarla.", "info");
     $("fix").hidden = !((rec && (rec.status === "Rejected" || rec.status === "Revoked")) || (api && api.status === "REJECTED"));
-    showApprovalRequest(rec);
+    await showApprovalRequest(rec);
     renderTimeline();
   } catch (e) { msg("msg5", explain(e), "bad"); }
   finally { busy(btn, false); }
@@ -516,7 +518,12 @@ $("check").onclick = async () => {
 // A pending record waits for a person with the verifier's wallet. The issue
 // carries only the public address, kind and transaction, never dossier data.
 const REPO = "https://github.com/santiagohb2830/soroban-contracts";
-function showApprovalRequest(rec) {
+let jury = null;
+async function juryInfo() {
+  if (!jury) { try { jury = await truwayApi.jury(); } catch { return { enabled: false }; } }
+  return jury;
+}
+async function showApprovalRequest(rec) {
   const pending = !!rec && rec.status === "Pending";
   $("ask").hidden = !pending;
   if (!pending) return;
@@ -524,7 +531,21 @@ function showApprovalRequest(rec) {
   const body = ["Dirección pública: " + st.account, "Tipo: " + kind, "Red: Stellar Testnet",
     st.tx ? "Transacción submit: " + EXPERT + "/tx/" + st.tx : ""].filter(Boolean).join("\n");
   $("askLink").href = REPO + "/issues/new?" + new URLSearchParams({ title: "Aprobar " + kind + " " + st.account, body });
+  $("juryBox").hidden = !((await juryInfo()).enabled && st.kind === "Donor");
 }
+// The jury code is published in the README; the backend re-checks everything before signing.
+$("juryGo").onclick = async () => {
+  const code = $("juryCode").value.trim();
+  if (!code) { msg("msg5", "Escribe el código de jurado que está en el README.", "info"); $("juryCode").focus(); return; }
+  const btn = $("juryGo"); busy(btn, true); clearMsg("msg5");
+  try {
+    await ensureSession();
+    await truwayApi.approveAsJury(code);
+    await $("check").onclick();
+  } catch (e) {
+    msg("msg5", e.status === 403 ? "Ese no es el código de jurado. Cópialo tal cual del README." : explain(e), "bad");
+  } finally { busy(btn, false); }
+};
 // Rejected or revoked: switch to the other fixture (the correction) and resubmit.
 $("fix").onclick = () => { st.fixture = st.fixture === 0 ? 1 : 0; st.hash = null; st.tx = null; save(); go(3); };
 
