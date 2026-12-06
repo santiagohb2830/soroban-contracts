@@ -15,6 +15,8 @@ Entrega de Legacy Ledger 2026, bounty KYC/KYB de Truway. Todo corre en **Stellar
 
 > El backend usa el plan gratuito de Render. Si llevaba un rato sin uso, el portal muestra un aviso de **“despertando el servidor”** y la primera respuesta puede tardar hasta un minuto. Un workflow lo mantiene despierto hasta el 13 de diciembre.
 
+![Demo de punta a punta sin wallet: inicio de sesión SEP-10, expediente SEP-12 con consentimiento, firma en Stellar, verificación, ficha de la fundación con huella recalculada, donación y constancia](docs/demo/truway-kyc-demo.gif)
+
 Elige cómo entrar:
 
 - **Probar sin wallet.** El portal crea una cuenta temporal de Testnet en tu navegador (la clave queda solo en esa pestaña), la fondea con Friendbot y firma por ti. No instalas nada.
