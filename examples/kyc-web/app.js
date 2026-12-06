@@ -5,7 +5,7 @@
 // Testnet instance from deployments/testnet.json. The verifier console (port
 // 8002) opens this portal with ?contract=C… so both work on the same instance;
 // the choice is remembered, and ?contract=default goes back to this one.
-const DEFAULT_CONTRACT = "CCH3E7DYLWERETQ27VDT32ADJVGM7TWHWZOSQCOF3NDFZQLHTH57CEX4";
+const DEFAULT_CONTRACT = "CCQA4TBJXJUE7BUNGNQVXC2EFZKBE3RYXU7DIZDT7AFX4UUZG6NGMQWB";
 const CONTRACT_ID = (() => {
   const q = new URLSearchParams(location.search).get("contract");
   try {
@@ -16,6 +16,17 @@ const CONTRACT_ID = (() => {
     }
     return localStorage.getItem("truway-contract") || DEFAULT_CONTRACT;
   } catch { return q && /^C[A-Z2-7]{55}$/.test(q) ? q : DEFAULT_CONTRACT; }
+})();
+// verified-donations: donate() only succeeds when the donor (KYC) and the
+// organisation (KYB) are verified in the registry above. ?donations=C… overrides it.
+const DEFAULT_DONATIONS = "CBORGUTGMGJJQGOC2MR7VSLWH77FH7WKIKYMOU4CBHVTNDHOJVF6S4OJ";
+const DONATIONS_ID = (() => {
+  const q = new URLSearchParams(location.search).get("donations");
+  try {
+    if (q === "default") localStorage.removeItem("truway-donations");
+    else if (q && /^C[A-Z2-7]{55}$/.test(q)) localStorage.setItem("truway-donations", q);
+    return localStorage.getItem("truway-donations") || DEFAULT_DONATIONS;
+  } catch { return q && /^C[A-Z2-7]{55}$/.test(q) ? q : DEFAULT_DONATIONS; }
 })();
 const RPC_URL = "https://soroban-testnet.stellar.org";
 const EXPERT = "https://stellar.expert/explorer/testnet";
@@ -199,10 +210,16 @@ $("connect").onclick = async () => {
       return;
     }
     $("rabetHelp").classList.remove("on");
-    if (st.account !== res.publicKey) st.tx = null;
+    if (st.account !== res.publicKey) { st.tx = null; st.customerId = null; st.hash = null; truwayApi.clearSession(); }
     st.account = res.publicKey; save(); showWho(); walletState();
     msg("msg1", "Conectado. Preparando tu cuenta de prueba…");
     await ensureFunded(st.account);
+    if (truwayApi.session.account !== st.account) {
+      truwayApi.clearSession();
+      msg("msg1", "Firma en Rabet el inicio de sesión (SEP-10). No es una transacción ni cuesta nada.");
+      await truwayApi.login(st.account);
+    }
+    msg("msg1", "Sesión iniciada con tu wallet.", "ok");
     checkVerifier();
     go(2);
   } catch (e) {
