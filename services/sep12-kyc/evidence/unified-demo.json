@@ -1,0 +1,89 @@
+{
+  "network": "testnet",
+  "recordedAt": "2026-12-06T04:08:39.754Z",
+  "registry": {
+    "id": "CBTT5JDLWVPLRPQQWSTZU2I4AOXEWVQVDGN44RLQL7BGQIOTPJ3FPUS3",
+    "wasmHash": "bda1c51f609d061769a654deaaedc86e8de2a2b4ad392fc819ad0a62d6ff8c4b",
+    "upload": "830554ae692edf284abc890c7857824f8a5e79165b7677b5733c98655271c56d",
+    "deployment": "eacb1a02934863f4dd600eb2ed0efc48a07b3f828fc8ad15386e1bb4b434b267",
+    "ledger": 6101283
+  },
+  "treasury": {
+    "id": "CD6VQVPK7GIT3CMNZ2QEZ2KMSOSOQ4MKHSO7FOTZYTKDIXAWMP3XCPDZ",
+    "wasmHash": "8cb30d88e77a605354453839ef08e8e908d3992722668fe896fd376f3fba4828",
+    "upload": "6b2cac67030bf704d078fa31a5d40d5347ca87594cbee5d64fba1dea29f56340",
+    "deployment": "45b6b222d0cd30661d9b10c3e7f9958cac85c371c5b5f0753f1245bd9f3a0943",
+    "ledger": 6101286
+  },
+  "token": {
+    "id": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+    "code": "XLM"
+  },
+  "admin": "GBJSZH7UJEALNQUOFTNMERA5XOAYHWQNEAEZBQQJWMWB6KIWUZL2DV2H",
+  "verifier": "GA6SB2S56LIPTPPIYH6BZAJAGQVYTNFEQF7FEQO5GSX6QMS7RU5HD77R",
+  "signingKey": "GCM6JKWQ3IA5BWD5R55VJOOILJR4WJMK5DY2PYLVZYPDHVAZJR4BUEPT",
+  "fromLedger": 6101283,
+  "donor": "GDBTAT2DARIFTDMF7CJFFLQNCJ34LW6CSS4MQ7NG3O4QJCGKLZTDMFQJ",
+  "organization": "GBWCQYDJN2WVRNHF5OLZY47FAJVZDOWJL4GFIXTDWAEKIU77SIORLQV2",
+  "appointed": "09a9bae7d2b46e50451d781819cfe00bcae11e62aa8c7e6f528f63775058cea9",
+  "kyc": "15b031cf19c0507434a868975d5f188dded86e58380af86bf2bae1959ef0e229",
+  "kyb": "368f586ea1b467a30943ec1647130c7a0e9bda9d03c4818a2688930629d01034",
+  "donorVerified": "8546981a052fa765501e3f5900b2c2604df5ac02e17c7a122a8a8b136f93de00",
+  "organizationVerified": "1d1683e1675670ccb21faff07dc74f3349c4e0153f497ba37e6a9ea35c8775eb",
+  "accepted": {
+    "hash": "de0f85987d5dbf329643165fde38a633a839a3df925073673fe68f9a68520e26",
+    "ledger": 6101293,
+    "amount": "25000000",
+    "before": [
+      "99998775218",
+      "99997600662"
+    ],
+    "balances": [
+      "99973766819",
+      "100022600662"
+    ]
+  },
+  "revoked": "2e28dcee5b1c96744ed1b088703ae010de56c109114f7991e668f4b53d7e85c1",
+  "sep12Final": {
+    "donor": "NEEDS_INFO",
+    "organization": "ACCEPTED"
+  },
+  "rejected": [
+    {
+      "label": "Before KYC",
+      "error": 2,
+      "before": [
+        "99998775218",
+        "99997600662"
+      ],
+      "after": [
+        "99998775218",
+        "99997600662"
+      ]
+    },
+    {
+      "label": "Before KYB",
+      "error": 3,
+      "before": [
+        "99998775218",
+        "99997600662"
+      ],
+      "after": [
+        "99998775218",
+        "99997600662"
+      ]
+    },
+    {
+      "label": "After KYC revocation",
+      "error": 2,
+      "before": [
+        "99973766819",
+        "100022600662"
+      ],
+      "after": [
+        "99973766819",
+        "100022600662"
+      ]
+    }
+  ]
+}
