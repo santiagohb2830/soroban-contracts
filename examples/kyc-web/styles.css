@@ -336,3 +336,14 @@ footer a { color: var(--gris); }
 .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: rgba(0, 0, 0, 0.06); }
 .badge.ok { background: rgba(15, 123, 77, 0.12); color: #0f7b4d; }
 .badge.bad { background: rgba(180, 35, 24, 0.1); color: #b42318; }
+
+/* evidence (step 5) */
+.evidence { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--linea-2); }
+.evidence h3 { font-size: 13px; letter-spacing: .04em; text-transform: uppercase; margin: 12px 0 8px; }
+.timeline { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.timeline li { display: grid; grid-template-columns: 160px 1fr auto; gap: 12px; align-items: center; padding: 10px 12px;
+  border: 1px solid var(--linea-2); border-radius: var(--r-in); font-size: 13px; }
+.timeline li.muted { display: block; color: #5b6380; }
+.timeline li.identity_verified b { color: #0f7b4d; }
+.timeline li.identity_rejected b, .timeline li.identity_revoked b { color: #b42318; }
+@media (max-width: 720px) { .timeline li { grid-template-columns: 1fr; } }

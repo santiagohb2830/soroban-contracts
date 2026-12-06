@@ -373,9 +373,24 @@ function renderMine() {
   if (st.account) $("check").click();
   renderDonation();
 }
+// Combined result: the dossier status from the backend (SEP-12) next to the
+// record on Stellar, with the texts from services/sep12-kyc/INTEGRACION-ANDRES.md.
+function combined(api, rec) {
+  if (!api) return null;
+  if (api.status === "ACCEPTED") return ["ok", "Identidad verificada. El expediente y el registro en Stellar coinciden."];
+  if (api.status === "NEEDS_INFO" && rec && (rec.status === "Rejected" || rec.status === "Revoked"))
+    return ["bad", (rec.status === "Revoked" ? "Revocada" : "Rechazada") + ". Corrige el expediente y vuelve a enviarlo."];
+  if (api.status === "NEEDS_INFO") return ["info", "Completa el expediente en el paso 3."];
+  if (api.status === "PROCESSING" && api.message) return ["bad", "La revisión o el contrato no coincide: " + api.message + ". Recarga antes de firmar."];
+  if (api.status === "PROCESSING" && rec && rec.status === "Pending") return ["info", "Solicitud pendiente de verificación."];
+  if (api.status === "PROCESSING") return ["info", "Expediente guardado. Falta confirmar el registro en Stellar (paso 4)."];
+  return null;
+}
+const hexOf = (bytes) => Array.from(bytes || [], (b) => b.toString(16).padStart(2, "0")).join("");
 $("check").onclick = async () => {
   if (!st.account) return;
   const btn = $("check"); busy(btn, true); clearMsg("msg5");
+  $("fix").hidden = true;
   try {
     const rec = await getRecord(st.account);
     paintStatus($("status"), rec, $("stKind"));
@@ -383,11 +398,79 @@ $("check").onclick = async () => {
     if (verified && !seal.classList.contains("on")) { seal.classList.add("on"); }
     if (!verified) seal.classList.remove("on");
     $("myVerifier").textContent = rec && rec.verifier ? "Verificador autorizado: " + short(rec.verifier) : "Verificador: en espera de revisión";
-    if (!rec) msg("msg5", "Esta cuenta aún no tiene registro. Completa los pasos 2 a 4.", "info");
+    // Hash on Stellar vs the hash the backend committed for this dossier.
+    const onChain = rec ? hexOf(rec.data_hash) : null;
+    $("hChain").textContent = onChain || "—";
+    $("hApi").textContent = st.hash ? st.hash + (st.revision ? "  (revisión " + st.revision + ", " + (st.hashVersion || "") + ")" : "") : "—";
+    $("hMatch").textContent = onChain && st.hash ? (onChain === st.hash ? "Coinciden" : "No coinciden") : "—";
+    $("hMatch").className = "badge " + (onChain && st.hash ? (onChain === st.hash ? "ok" : "bad") : "");
+    let api = null;
+    if (st.customerId) {
+      try { await ensureSession(); api = await truwayApi.customer(st.kind, st.customerId); }
+      catch (e) {
+        if (e.status === 503) msg("msg5", "No pudimos comprobar Stellar desde el servicio. Reintenta; no asumas que está verificada.", "bad");
+        else if (e.status !== 401) msg("msg5", explain(e), "bad");
+      }
+    }
+    $("apiStatus").textContent = api ? api.status : st.customerId ? "sin consultar" : "sin expediente";
+    const c = combined(api, rec);
+    if (c) msg("msg5", c[1], c[0]);
+    else if (!rec) msg("msg5", "Esta cuenta aún no tiene registro. Completa los pasos 2 a 4.", "info");
     else if (rec.status === "Pending") msg("msg5", "Tu solicitud está en revisión. El verificador debe aprobarla.", "info");
+    $("fix").hidden = !(rec && (rec.status === "Rejected" || rec.status === "Revoked"));
+    renderTimeline();
   } catch (e) { msg("msg5", explain(e), "bad"); }
   finally { busy(btn, false); }
 };
+// Rejected or revoked: switch to the other fixture (the correction) and resubmit.
+$("fix").onclick = () => { st.fixture = st.fixture === 0 ? 1 : 0; st.hash = null; st.tx = null; save(); go(3); };
+
+// ---- Evidence on Stellar: the registry's events for this address ----
+const EVENT_TEXT = { identity_submitted: "Solicitud registrada", identity_verified: "Verificada",
+  identity_rejected: "Rechazada", identity_revoked: "Revocada" };
+async function addressEvents(addr) {
+  const latest = (await server.getLatestLedger()).sequence;
+  const topic = new S.Address(addr).toScVal().toXDR("base64");
+  const filters = [{ type: "contract", contractIds: [CONTRACT_ID], topics: [["*", topic]] }];
+  let res;
+  for (const back of [100000, 17280, 2000]) {
+    try { res = await server.getEvents({ startLedger: Math.max(1, latest - back), filters, limit: 50 }); break; }
+    catch (e) { res = null; }
+  }
+  if (!res) throw new Error("No pudimos leer los eventos de Stellar.");
+  return (res.events || []).map((ev) => ({
+    name: S.scValToNative(ev.topic[0]),
+    ledger: ev.ledger,
+    at: ev.ledgerClosedAt,
+    tx: ev.txHash,
+    value: S.scValToNative(ev.value),
+  }));
+}
+async function renderTimeline() {
+  const list = $("timeline");
+  if (!st.account) return;
+  list.innerHTML = "<li class='muted'>Leyendo eventos de Stellar…</li>";
+  try {
+    const evs = (await addressEvents(st.account)).filter((e) => EVENT_TEXT[e.name]);
+    list.innerHTML = "";
+    if (!evs.length) { list.innerHTML = "<li class='muted'>Aún no hay eventos para tu cuenta en este contrato.</li>"; return; }
+    for (const e of evs) {
+      const li = document.createElement("li");
+      li.className = "ev " + e.name;
+      const b = document.createElement("b"); b.textContent = EVENT_TEXT[e.name];
+      const meta = document.createElement("span");
+      const when = e.at ? new Date(e.at).toLocaleString("es-CO") : "";
+      const who = e.value && e.value.verifier ? " · verificador " + short(e.value.verifier) : "";
+      meta.textContent = "Ledger " + e.ledger + (when ? " · " + when : "") + who;
+      const a = document.createElement("a");
+      a.href = EXPERT + "/tx/" + e.tx; a.target = "_blank"; a.rel = "noopener"; a.className = "txlink";
+      a.textContent = "tx " + e.tx.slice(0, 10) + "…";
+      li.append(b, meta, a);
+      list.appendChild(li);
+    }
+  } catch (e) { list.innerHTML = ""; const li = document.createElement("li"); li.className = "muted"; li.textContent = explain(e); list.appendChild(li); }
+}
+
 async function checkVerifier() {
   if (!st.account) return;
   try { $("verifierCard").hidden = !(await simulate("is_verifier", [addrVal(st.account)])); } catch { $("verifierCard").hidden = true; }

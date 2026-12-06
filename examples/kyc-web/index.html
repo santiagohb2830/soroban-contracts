@@ -163,6 +163,18 @@
           </div>
         </div>
         <div class="msg" id="msg5" role="status"></div>
+        <button class="btn ghost" id="fix" hidden><span>Corregir expediente y reenviar</span></button>
+        <div class="evidence">
+          <h3>Evidencia</h3>
+          <dl class="sum">
+            <dt>Expediente (SEP-12)</dt><dd id="apiStatus">—</dd>
+            <dt>Huella del expediente</dt><dd class="mono" id="hApi">—</dd>
+            <dt>Huella en Stellar</dt><dd class="mono" id="hChain">—</dd>
+            <dt>Comparación</dt><dd><span class="badge" id="hMatch">—</span></dd>
+          </dl>
+          <h3>Historial en Stellar</h3>
+          <ol class="timeline" id="timeline"></ol>
+        </div>
       </div>
 
       <div class="card r" id="donateCard">
