@@ -61,7 +61,9 @@ Para que un jurado complete el recorrido solo, el servidor puede firmar `verify`
 3. El registro en Stellar es de esa cuenta, está `Pending` y su huella coincide con la del expediente.
 4. El expediente cifrado se descifra y su huella recalculada es la de la cadena.
 
-Si falla 2, 3 o 4, responde 409. Un código incorrecto da 403 y un fallo del RPC, 503. La aprobación se anota en la bitácora encadenada por hash antes de firmar; si no se puede anotar, no se firma. El titular la ve en “Quién consultó mis datos” y el portal muestra al verificador como “(verificador de demo para jurados)”.
+5. El expediente no coincide con las listas restrictivas (sanciones y PEP).
+
+Si falla 2, 3, 4 o 5, responde 409; en el caso 5, con el código `SCREENING_HIT`. Un código incorrecto da 403 y un fallo del RPC, 503. La aprobación se anota en la bitácora encadenada por hash antes de firmar; si no se puede anotar, no se firma. El titular la ve en “Quién consultó mis datos” y el portal muestra al verificador como “(verificador de demo para jurados)”.
 
 Límites y decisiones:
 
@@ -69,6 +71,11 @@ Límites y decisiones:
 - **Solo donantes.** Nunca aprueba organizaciones, así que la confianza en el KYB de la fundación no depende de ella. Las organizaciones las revisa el verificador del equipo.
 - **El contrato de donaciones acepta a cualquier verificador nombrado.** Un donante aprobado por el verificador de demo puede donar. Es lo que buscamos en la demo.
 - **El servidor guarda una clave de firma.** `DEMO_VERIFIER_SECRET` es un secreto más del operador. Si se filtra, el administrador retira la cuenta y sus aprobaciones siguen visibles en cadena como suyas.
+
+## Listas restrictivas y dominio de la fundación
+
+- **Filtro de sanciones y PEP.** [`screening.ts`](../services/sep12-kyc/src/screening.ts) compara el nombre y el documento del expediente, sin tildes, mayúsculas ni signos, contra listas **ficticias** al estilo ONU / OFAC SDN y PEP del Decreto 830 de 2021 ([`watchlist.json`](../services/sep12-kyc/fixtures/watchlist.json)). El verificador ve el resultado junto al expediente. Una posible coincidencia nunca se aprueba de forma automática: decide una persona. El perfil público de una fundación dice si está limpia, sin publicar las listas ni las coincidencias.
+- **Dominio de la fundación (SEP-1).** La cuenta que recibe las donaciones declara `home_domain`, y ese dominio publica la cuenta en `ACCOUNTS` de su `stellar.toml`. El portal comprueba los dos lados desde el navegador. Así, para suplantar a la fundación haría falta controlar a la vez su cuenta de Stellar y su sitio web.
 
 ## Derechos del titular (Ley 1581 de 2012)
 
@@ -82,7 +89,7 @@ Los publicamos para que nadie tenga que descubrirlos en el código.
 
 - **Una sola clave de datos, sin rotación.** `EXPEDIENT_DATA_KEY` cifra todos los expedientes. No hay KMS, cifrado por titular ni rotación. Si se filtra, se exponen todos los expedientes.
 - **El operador puede descifrar.** Quien controla el servidor y sus variables de entorno puede leer los expedientes. La bitácora registra las lecturas hechas por la API, no un acceso directo del operador a la base.
-- **Solo datos sintéticos.** El servidor acepta únicamente las fichas publicadas en [`synthetic.json`](../services/sep12-kyc/fixtures/synthetic.json). No hay comprobación documental, biometría ni listas restrictivas (SARLAFT, ONU, OFAC).
+- **Solo datos sintéticos.** El servidor acepta únicamente las fichas publicadas en [`synthetic.json`](../services/sep12-kyc/fixtures/synthetic.json). No hay comprobación documental ni biometría, y las listas restrictivas son ficticias: en producción se consulta un proveedor de SARLAFT. Ver el [camino a producción](camino-a-produccion.md).
 - **Solo Testnet.** Testnet se reinicia periódicamente y sus cuentas no tienen valor. No hay auditoría independiente de los contratos.
 - **Plan gratuito de Render.** El backend se duerme tras 15 minutos sin tráfico y tarda hasta un minuto en despertar. PostgreSQL Free expira a los 30 días. Hasta el 13 de diciembre de 2026, un monitor externo (UptimeRobot) visita la API cada 5 minutos. El workflow `keep-warm.yml` es solo un respaldo, porque GitHub no ejecuta workflows programados en un fork hasta que el propietario los activa.
 - **Verificador centralizado.** Un único administrador nombra a los verificadores. No hay quórum, timelock ni rotación del administrador. La decisión no queda ligada a una revisión concreta del expediente, así que el servidor vuelve a leer el registro antes y después de cada decisión.
