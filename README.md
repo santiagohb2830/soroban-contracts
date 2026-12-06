@@ -74,8 +74,13 @@ sequenceDiagram
     S->>DB: AES-256-GCM y huella con sal de 32 bytes
     S-->>D: id, estado PROCESSING y huella
     D->>R: submit_kyc(huella), firmado por el titular
-    V->>S: GET /demo/reviews/cuenta, lectura anotada en la bitácora
-    V->>R: verify(verificador, cuenta)
+    alt Verificador del equipo
+        V->>S: GET /demo/reviews/cuenta, lectura anotada en la bitácora
+        V->>R: verify(verificador, cuenta)
+    else Jurado con el código
+        D->>S: POST /demo/jury/approve, JWT y código
+        S->>R: verify(verificador de demo, cuenta), anotado en la bitácora
+    end
     S->>R: get_record, conciliación SEP-12 a ACCEPTED
     D->>G: donate(donante, monto)
     G->>R: is_verified(donante, Donor) e is_verified(fundación, Org)
@@ -83,7 +88,7 @@ sequenceDiagram
     D->>G: lee Config on-chain y muestra la fundación fijada
 ```
 
-El portal es estático ([`examples/kyc-web`](examples/kyc-web)). El servidor ([`services/sep12-kyc`](services/sep12-kyc)) nunca firma transacciones de Stellar y solo lee el registro por RPC. Los contratos están en [`contracts/identity-registry`](contracts/identity-registry) y [`contracts/verified-donations`](contracts/verified-donations).
+El portal es estático ([`examples/kyc-web`](examples/kyc-web)). El servidor ([`services/sep12-kyc`](services/sep12-kyc)) lee el registro por RPC y no firma por los titulares ni por el verificador del equipo. Su única transacción es el `verify` del verificador de demo cuando un jurado usa el código. Los contratos están en [`contracts/identity-registry`](contracts/identity-registry) y [`contracts/verified-donations`](contracts/verified-donations).
 
 ## Rúbrica: dónde está y cómo comprobarlo
 

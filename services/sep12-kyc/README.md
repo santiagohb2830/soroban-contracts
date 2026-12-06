@@ -2,7 +2,9 @@
 
 Servicio aislado para la demo de Legacy Ledger. El portal y el contrato del repositorio
 compartido siguen separados. La API entrega desafíos SEP-10, recibe expedientes SEP-12 y consulta
-el contrato existente sin firmar ni enviar transacciones. Solo admite los datos ficticios de
+el contrato existente. No firma transacciones de los titulares ni de los verificadores del equipo;
+la única excepción es el `verify` opcional del
+[verificador de demo para jurados](#verificador-de-demo-para-jurados). Solo admite los datos ficticios de
 [fixtures/synthetic.json](fixtures/synthetic.json).
 
 ## Arranque local
@@ -88,6 +90,49 @@ usa 64 ceros). `GET /demo/audit` (JWT SEP-10) devuelve todas las entradas del co
 verificador on-chain y, a cualquier otra cuenta, solo las suyas («quién consultó mis datos»),
 con `chainValid` recalculado en el servidor.
 
+### Verificador de demo para jurados
+
+Extensión opcional para que un jurado complete el recorrido sin esperar a una persona del equipo.
+Se activa solo si están definidas las dos variables:
+
+| Variable | Qué es |
+|---|---|
+| `DEMO_VERIFIER_SECRET` | Secreto (`S…`) de una cuenta verificadora aparte, nombrada en el registro con `add_verifier`. Opcional. Es un secreto del servidor: va en las variables privadas de Render, nunca en Git. Debe ser distinta de `SEP10_SIGNING_SECRET`. |
+| `DEMO_JURY_CODE` | Código que el jurado escribe en el portal. Obligatorio si hay `DEMO_VERIFIER_SECRET`, con al menos 6 caracteres; si falta, el servidor no arranca. En la demo pública es `JURADO-LEGACY-2026` y está publicado a propósito. |
+
+- `GET /demo/jury` es público y responde `{enabled, verifier, kinds}`. Activo:
+  `{"enabled": true, "verifier": "G…", "kinds": ["donor"]}`. Inactivo:
+  `{"enabled": false, "verifier": null, "kinds": []}`.
+- `POST /demo/jury/approve` exige el JWT SEP-10 del titular y el cuerpo JSON `{"code": "…"}`. Solo
+  actúa sobre la cuenta del JWT. Comprueba que el expediente es de donante, que tiene el
+  consentimiento de la Ley 1581, que el registro en Stellar está `Pending` con la misma cuenta, tipo y
+  huella, y que el expediente cifrado se descifra y recalcula a esa huella. Anota la aprobación en
+  `verifier_access_log` (la ve el titular en `GET /demo/audit`) y después firma `verify` con la cuenta
+  de demo. Responde `{status: "Verified", verifier, transaction}`.
+- Errores: código incorrecto o expediente de organización, 403. Sin expediente en Stellar, sin
+  consentimiento, registro no pendiente, huella distinta o aprobación ya en curso, 409. Fallo del
+  RPC, 503. Sin las variables, 404.
+
+Las organizaciones (KYB) nunca se aprueban por esta vía: las revisa el verificador del equipo. Para
+crear la cuenta de demo, fondearla, nombrarla en el registro y escribir `DEMO_VERIFIER_SECRET` en un
+archivo nuevo (pégalo en Render y borra el archivo):
+
+```text
+node scripts/instance-admin.ts demo-verifier <roles.dpapi> <registro C…> <archivo de salida>
+```
+
+En la instancia pública, la cuenta es
+[`GDTGHLVGLFZ4NU4MP3CXDB7RS65IFELDUF65HIZOZBV7PYTKEDE3DZMO`](https://stellar.expert/explorer/testnet/account/GDTGHLVGLFZ4NU4MP3CXDB7RS65IFELDUF65HIZOZBV7PYTKEDE3DZMO)
+([tx de `add_verifier`](https://stellar.expert/explorer/testnet/tx/8f272be4b9b005a4eb7c85239098f55e44fe1a31d8eb5dd19a867a89a6cb1577)).
+Límites en el [modelo de amenazas](../../docs/seguridad-privacidad.md#verificador-de-demo-para-jurados).
+
+### Cabeceras y raíz
+
+Todas las respuestas llevan `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`,
+`Referrer-Policy: no-referrer` y `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`.
+Si `PUBLIC_URL` es HTTPS, añaden `Strict-Transport-Security: max-age=31536000`. `GET /` responde
+`{service, stellar_toml, portal}` con enlaces en lugar de un 404.
+
 ### Perfil público verificable de fundaciones
 
 `GET /organizations/{account}` no requiere autenticación y responde con
@@ -137,6 +182,7 @@ GitHub. Para recrear el servicio en otro workspace:
    `IDENTITY_REGISTRY_ID`, `STELLAR_READ_SOURCE` y, si el portal es otro origen,
    `CORS_ORIGINS` con sus orígenes exactos separados por comas. Mantén las tres claves de
    servicio separadas y estables entre reinicios. Deja ausentes `DEMO_DB_DIR` y `RABET_PROBE`.
+   Para el verificador de demo, añade `DEMO_VERIFIER_SECRET` y `DEMO_JURY_CODE` (sección anterior).
 4. Configura la comprobación HTTP con `/.well-known/stellar.toml`. Verifica que el TOML publique
    el dominio correcto, las URLs HTTPS y la tabla `[DOCUMENTATION]` (`ORG_URL` toma
    `PUBLIC_PORTAL_URL` si está definida). Prueba el flujo con los datos sintéticos.
@@ -145,7 +191,8 @@ GitHub. Para recrear el servicio en otro workspace:
    [Límites de Render Free](https://render.com/docs/free)
 
 `STELLAR_READ_SOURCE` es una dirección pública fondeada de testnet para las simulaciones. El
-servicio no necesita la clave privada de esa cuenta ni la de un verificador.
+servicio no necesita la clave privada de esa cuenta ni la de los verificadores del equipo. La única
+transacción que puede enviar es el `verify` del verificador de demo, si está configurado.
 
 ## Evidencia y ensayo en Testnet
 

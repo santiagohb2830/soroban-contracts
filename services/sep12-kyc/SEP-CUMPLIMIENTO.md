@@ -9,7 +9,19 @@ Esta matriz describe el perfil de demostración con cuentas clásicas y datos fi
 | [SEP-10](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0010.md) | Desafío con secuencia cero, tiempo limitado, dominios y firma del servidor. Firma del cliente conforme al umbral de Horizon, consumo atómico y JWT con emisor, audiencia, sujeto y vencimiento. La prueba Python verifica la firma del servidor y demuestra umbral 2 y bloqueo de reutilización. | Cuentas G financiadas y firmas Ed25519. Quedan fuera cuentas M, memos, client_domain y cuentas sin financiar. |
 | [SEP-12](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0012.md) | GET, PUT y DELETE autenticados. Consulta de requisitos, envíos idempotentes, estados conciliados con el registro y 404 para expedientes ajenos. GET admite lang=en o lang=es. Los nombres y tipos se conservan al traducir descripciones y mensajes de estado. Estados NEEDS_INFO, PROCESSING, ACCEPTED y REJECTED (registro rechazado o revocado, con `message`). `fields` declara `optional` y `choices`; `provided_fields` informa ACCEPTED, PROCESSING o REJECTED con `error`, sin valores. Campo opcional `consent_ley_1581` (Ley 1581 de 2012) con `consent_at` fuera del compromiso. | Quedan fuera SEP-45, cuentas agrupadas, transaction_id, callbacks, archivos y códigos de confirmación. Las rutas /demo son extensiones de Truway. |
 
-Extensiones de Truway: `GET /demo/audit` expone la bitácora encadenada por hash de las lecturas del verificador, y `GET /organizations/{account}` publica sin autenticación el perfil KYB verificado con todo lo necesario para recomputar la huella on-chain en el navegador (ver README).
+Extensiones de Truway, fuera de los SEP:
+
+| Ruta | Autenticación | Qué hace |
+|---|---|---|
+| `GET /` | Ninguna | Enlaces en JSON (`service`, `stellar_toml`, `portal`) en lugar de un 404. |
+| `GET /demo/audit` | JWT SEP-10 | Bitácora encadenada por hash de las lecturas y aprobaciones del verificador. |
+| `GET /organizations/{account}` | Ninguna | Perfil KYB verificado con todo lo necesario para recomputar la huella on-chain en el navegador. |
+| `GET /demo/jury` | Ninguna | `{enabled, verifier, kinds}` del verificador de demo para jurados. `kinds` es `["donor"]` cuando está activo. |
+| `POST /demo/jury/approve` | JWT SEP-10 del titular, cuerpo `{code}` | El verificador de demo firma `verify` sobre el KYC de donante `Pending` de la cuenta del JWT, tras comprobar consentimiento y huella. Código incorrecto u organización, 403; estado, consentimiento o huella que no cuadran, 409; RPC caído, 503. |
+
+El verificador de demo se configura con `DEMO_VERIFIER_SECRET` (secreto, opcional) y `DEMO_JURY_CODE` (al menos 6 caracteres, obligatorio si hay secreto). La cuenta se crea y se nombra con `node scripts/instance-admin.ts demo-verifier <roles.dpapi> <registro C…> <archivo de salida>`. Detalles en el [README](README.md#verificador-de-demo-para-jurados).
+
+Todas las respuestas llevan `nosniff`, `Referrer-Policy: no-referrer`, CSP `default-src 'none'; frame-ancestors 'none'`, `Cache-Control: no-store` y, en HTTPS, HSTS.
 
 El cliente Python usa exclusivamente los endpoints descubiertos y acepta el estado PROCESSING tras crear un expediente. Ese estado indica que el servidor recibió los datos. La aprobación requiere el flujo separado del registro y del verificador. En una lectura que requiera restaurar entradas archivadas, un timeout o una respuesta inválida del RPC, la API devuelve 503 y evita usar una aprobación previa.
 

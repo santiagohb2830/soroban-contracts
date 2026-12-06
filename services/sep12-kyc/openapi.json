@@ -3,7 +3,7 @@
   "info": {
     "title": "Truway KYC/KYB demo API",
     "version": "0.1.0-draft",
-    "description": "Design only. Testnet and synthetic fixtures. SEP-10 for funded classic G accounts, SEP-12 customer read/upsert/delete, and separately named Truway integration endpoints. Also: Habeas Data consent (Ley 1581 de 2012), a hash-chained verifier access log and a public, browser-verifiable KYB profile."
+    "description": "Design only. Testnet and synthetic fixtures. SEP-10 for funded classic G accounts, SEP-12 customer read/upsert/delete, and separately named Truway integration endpoints. Also: Habeas Data consent (Ley 1581 de 2012), a hash-chained verifier access log and a public, browser-verifiable KYB profile. Optional demo verifier for judges (GET /demo/jury, POST /demo/jury/approve) that only approves the caller's own pending donor KYC. Every response carries nosniff, Referrer-Policy: no-referrer, Content-Security-Policy: default-src 'none'; frame-ancestors 'none', Cache-Control: no-store and, over HTTPS, Strict-Transport-Security."
   },
   "servers": [
     {
@@ -21,6 +21,53 @@
     }
   ],
   "paths": {
+    "/": {
+      "get": {
+        "operationId": "getServiceLinks",
+        "summary": "Service links instead of a 404",
+        "description": "Public. Names the service and links to stellar.toml and to the portal (PUBLIC_PORTAL_URL, or null when unset).",
+        "responses": {
+          "200": {
+            "description": "Service links",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "service": {
+                      "type": "string",
+                      "examples": [
+                        "Truway SEP-10 / SEP-12 (Stellar Testnet)"
+                      ]
+                    },
+                    "stellar_toml": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "portal": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uri"
+                    }
+                  },
+                  "required": [
+                    "service",
+                    "stellar_toml",
+                    "portal"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          }
+        }
+      }
+    },
     "/.well-known/stellar.toml": {
       "get": {
         "operationId": "discoverStellar",
@@ -475,6 +522,182 @@
           },
           "401": {
             "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        }
+      }
+    },
+    "/demo/jury": {
+      "get": {
+        "operationId": "getJuryVerifier",
+        "summary": "Truway extension: demo verifier for judges",
+        "description": "Public. Says whether the demo verifier is configured (DEMO_VERIFIER_SECRET and DEMO_JURY_CODE) and which account signs its approvals. It only ever approves donor KYC.",
+        "responses": {
+          "200": {
+            "description": "Demo verifier status. When disabled: {enabled: false, verifier: null, kinds: []}",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "verifier": {
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/Address"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "kinds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "donor"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "enabled",
+                    "verifier",
+                    "kinds"
+                  ],
+                  "additionalProperties": false
+                },
+                "examples": {
+                  "enabled": {
+                    "value": {
+                      "enabled": true,
+                      "verifier": "GDTGHLVGLFZ4NU4MP3CXDB7RS65IFELDUF65HIZOZBV7PYTKEDE3DZMO",
+                      "kinds": [
+                        "donor"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          }
+        }
+      }
+    },
+    "/demo/jury/approve": {
+      "post": {
+        "operationId": "approveAsJury",
+        "summary": "Truway extension: judge approves their own pending donor KYC",
+        "description": "The demo verifier signs verify for the account in the SEP-10 JWT, and only that account. Before signing it checks that the saved dossier is a donor's, that the Ley 1581 consent is recorded, that the Stellar record is Pending with the same account, kind and hash, and that the encrypted dossier decrypts and recomputes to the on-chain hash. The approval is appended to the hash-chained access log (GET /demo/audit) before signing; if it cannot be logged, nothing is signed. The jury code is public on purpose (README). Organizations (KYB) are never approved here.",
+        "security": [
+          {
+            "sep10Jwt": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "examples": [
+                      "JURADO-LEGACY-2026"
+                    ]
+                  }
+                },
+                "required": [
+                  "code"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Approved on Stellar by the demo verifier",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "Verified"
+                      ]
+                    },
+                    "verifier": {
+                      "$ref": "#/components/schemas/Address"
+                    },
+                    "transaction": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$",
+                      "description": "Hash of the verify transaction"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "verifier",
+                    "transaction"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "description": "Wrong jury code, or the caller's dossier is an organization (KYB)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The demo verifier is not configured on this server",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No dossier submitted to Stellar, no Ley 1581 consent, record not Pending, hash mismatch, or an approval already in progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
           },
           "429": {
             "$ref": "#/components/responses/E429"

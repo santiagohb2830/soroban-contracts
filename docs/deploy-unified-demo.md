@@ -67,7 +67,9 @@ El despliegue usa un Static Site, un Web Service Node y PostgreSQL interno en
 Render. Usa un workspace sin medio de pago y planes Free. Render puede suspender
 o impedir builds al agotar cuotas. Su PostgreSQL Free expira a los 30 días y el
 backend puede dormirse tras 15 minutos. Abre el backend antes de empezar el
-ensayo o la evaluación y confirma que responde. No configures pings periódicos.
+ensayo o la evaluación y confirma que responde. Durante la evaluación, hasta el
+13 de diciembre, un monitor externo (UptimeRobot) visita la API pública cada 5
+minutos. Fuera de ese periodo, no configures pings periódicos.
 
 Cloudflare Pages con Render para API y DB también funcionaría, con dos
 integraciones que administrar. Workers con Hyperdrive requiere una base externa
