@@ -68,13 +68,24 @@ export function createCustomers(config: Config, store: Store, registry: Registry
     return Buffer.from(JSON.stringify([config.contractId, row.account, row.id, row.kind, row.revision]));
   }
 
+  function dossierHash(row: Pick<Customer, "account" | "kind" | "revision">, fields: Fields, salt: string) {
+    if (Object.keys(remaining(row.kind, fields)).length) return null;
+    return createHash("sha256").update(JSON.stringify([
+      hashVersion, config.contractId, row.account, row.kind, row.revision, salt, ordered(fields),
+    ])).digest("hex");
+  }
+
   function readFields(customer: Customer): Fields {
     const envelope = customer.encrypted;
     const cipher = createDecipheriv("aes-256-gcm", config.encryptionKey, Buffer.from(envelope.iv, "base64"));
     cipher.setAAD(aad(customer));
     cipher.setAuthTag(Buffer.from(envelope.tag, "base64"));
     const bytes = Buffer.concat([cipher.update(Buffer.from(envelope.ciphertext, "base64")), cipher.final()]);
-    return (JSON.parse(bytes.toString("utf8")) as { fields: Fields }).fields;
+    const { fields, salt } = JSON.parse(bytes.toString("utf8")) as { fields: Fields; salt: string };
+    if (dossierHash(customer, fields, salt) !== customer.data_hash) {
+      throw new Error("Stored dossier commitment does not match authenticated fields");
+    }
+    return fields;
   }
 
   function nextRow(account: string, kind: Kind, fields: Fields, previous?: Customer): Customer {
@@ -90,8 +101,7 @@ export function createCustomers(config: Config, store: Store, registry: Registry
     return {
       ...context,
       encrypted: { iv: iv.toString("base64"), tag: cipher.getAuthTag().toString("base64"), ciphertext: ciphertext.toString("base64") },
-      data_hash: Object.keys(remaining(kind, fields)).length ? null
-        : createHash("sha256").update(JSON.stringify([hashVersion, config.contractId, account, kind, revision, salt, ordered(fields)])).digest("hex"),
+      data_hash: dossierHash(context, fields, salt),
     };
   }
 
@@ -182,6 +192,7 @@ export function createCustomers(config: Config, store: Store, registry: Registry
     if (!id) throw bad("Provide a customer id");
     const row = await store.customer(account, id);
     if (!row) throw missing();
+    readFields(row);
     return commitment(row, await chainRecord(account));
   }
 

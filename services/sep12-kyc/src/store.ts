@@ -29,7 +29,6 @@ export class Store {
   }
 
   async issueChallenge(digest: string, account: string, expires: Date) {
-    await this.db.query("DELETE FROM sep10_challenges WHERE expires_at <= CURRENT_TIMESTAMP");
     await this.db.query(
       `WITH expired AS (DELETE FROM sep10_challenges WHERE expires_at <= CURRENT_TIMESTAMP)
        INSERT INTO sep10_challenges (digest, account, expires_at) VALUES ($1, $2, $3)`,

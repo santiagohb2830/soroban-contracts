@@ -446,3 +446,46 @@ test("RPC outages, invalid replies and archived reads cannot return an approved 
   reply = live;
   assert.equal((await (await ctx.call("/customer", "GET", token)).json()).status, "ACCEPTED");
 });
+
+test("An expired stored challenge cannot authenticate and is pruned on the next issue", async (t) => {
+  const ctx = await fixture(t);
+  const transaction = sign(await ctx.challenge(alice), alice);
+  await ctx.db.query("UPDATE sep10_challenges SET expires_at = CURRENT_TIMESTAMP - INTERVAL '1 second'");
+  const denied = await ctx.call("/auth", "POST", undefined, { transaction });
+  assert.equal(denied.status, 400);
+  const body = await denied.json();
+  assert.ok(!("token" in body));
+  await ctx.challenge(bob);
+  const { rows } = await ctx.db.query("SELECT account FROM sep10_challenges");
+  assert.deepEqual(rows, [{ account: bob.publicKey() }]);
+});
+
+test("Ciphertext tampering cannot inherit an otherwise verified ledger record", async (t) => {
+  const ctx = await fixture(t);
+  const token = await ctx.login(alice);
+  const saved = await ctx.call("/customer", "PUT", token, samples.donor[0]);
+  assert.equal(saved.status, 202);
+  const { id } = await saved.json();
+  const committed = await (await ctx.call(`/demo/customer/commitment?id=${id}`, "GET", token)).json();
+  ctx.records.set(alice.publicKey(), { kind: "donor", status: "Verified", hash: committed.dataHash });
+  assert.equal((await (await ctx.call("/customer", "GET", token)).json()).status, "ACCEPTED");
+  const { rows: [row] } = await ctx.db.query<{ encrypted: { ciphertext: string } }>(
+    "SELECT encrypted FROM customers WHERE id=$1", [id],
+  );
+  await ctx.db.query("UPDATE customers SET data_hash=$1 WHERE id=$2", ["f".repeat(64), id]);
+  ctx.records.get(alice.publicKey())!.hash = "f".repeat(64);
+  assert.equal((await ctx.call("/customer", "GET", token)).status, 503);
+  await ctx.db.query("UPDATE customers SET data_hash=$1 WHERE id=$2", [committed.dataHash, id]);
+  ctx.records.get(alice.publicKey())!.hash = committed.dataHash;
+  const bytes = Buffer.from(row.encrypted.ciphertext, "base64");
+  bytes[0] ^= 1;
+  await ctx.db.query(
+    "UPDATE customers SET encrypted = jsonb_set(encrypted, '{ciphertext}', to_jsonb($1::text)) WHERE id=$2",
+    [bytes.toString("base64"), id],
+  );
+  for (const path of ["/customer", `/demo/customer/commitment?id=${id}`]) {
+    const failure = await ctx.call(path, "GET", token);
+    assert.equal(failure.status, 503);
+    assert.equal((await failure.json()).code, "SERVICE_UNAVAILABLE");
+  }
+});
