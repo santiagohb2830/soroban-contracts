@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { StrKey } from "@stellar/stellar-sdk";
 import { Client } from "pg";
 import type { Customer } from "../src/store.ts";
+import { migrate } from "../src/migrate.ts";
 
 const [dataDir, registry, ...accounts] = process.argv.slice(2);
 assert.ok(dataDir && registry && StrKey.isValidContract(registry) &&
@@ -25,7 +25,7 @@ try {
   );
   assert.equal(rows.length, accounts.length, "Expected both encrypted demo dossiers");
   await target.connect();
-  await target.query(await readFile(new URL("../migrations/001-init.sql", import.meta.url), "utf8"));
+  await migrate((sql) => target.query(sql));
   await target.query("BEGIN");
   try {
     for (const row of rows) {

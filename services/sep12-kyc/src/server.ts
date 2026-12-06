@@ -1,21 +1,21 @@
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { Pool } from "pg";
 import { createApp } from "./app.ts";
 import { loadConfig } from "./config.ts";
+import { migrate } from "./migrate.ts";
 import { stellarReaders } from "./stellar-registry.ts";
 import { Store } from "./store.ts";
 import type { Database } from "./store.ts";
 
 const config = loadConfig();
-const migration = await readFile(new URL("../migrations/001-init.sql", import.meta.url), "utf8");
 async function openDatabase(): Promise<{ database: Database; close: () => Promise<void> }> {
   if (config.demoDbDir) {
     const { PGlite } = await import("@electric-sql/pglite");
     await mkdir(dirname(resolve(config.demoDbDir)), { recursive: true });
     const pg = new PGlite(config.demoDbDir);
     try {
-      await pg.exec(migration);
+      await migrate((sql) => pg.exec(sql));
     } catch (error) {
       await pg.close();
       throw error;
@@ -26,7 +26,7 @@ async function openDatabase(): Promise<{ database: Database; close: () => Promis
   const pool = new Pool({ connectionString: config.databaseUrl, max: 5, connectionTimeoutMillis: 5_000 });
   pool.on("error", () => console.error("Database connection interrupted"));
   try {
-    await pool.query(migration);
+    await migrate((sql) => pool.query(sql));
   } catch (error) {
     await pool.end();
     throw error;

@@ -9,6 +9,7 @@ import { loadConfig } from "../src/config.ts";
 import { stellarReaders } from "../src/stellar-registry.ts";
 import type { SignerPolicy } from "../src/sep10.ts";
 import { Store } from "../src/store.ts";
+import { migrate } from "../src/migrate.ts";
 
 // Read only from the disposable registry recorded by the atomic-registry demo.
 const evidence = JSON.parse(await readFile(new URL("../evidence/testnet-atomic-registry.json", import.meta.url), "utf8"));
@@ -32,7 +33,7 @@ try {
     IDENTITY_REGISTRY_ID: evidence.contractId,
     STELLAR_READ_SOURCE: evidence.admin,
   });
-  await db.exec(await readFile(new URL("../migrations/001-init.sql", import.meta.url), "utf8"));
+  await migrate((sql) => db.exec(sql));
   const store = new Store({ query: (sql, params) => db.query(sql, params) }, config.contractId);
   const { policy, registry } = stellarReaders(config);
   const offlinePolicy: SignerPolicy = {
