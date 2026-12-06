@@ -8,6 +8,10 @@
 | [storage-and-ttl.md](storage-and-ttl.md) | Current | Storage layout of `budget-treasury` and the TTL policy |
 | [verification-spec.md](verification-spec.md) | Current | How anyone checks a record without an account |
 | [adr/](adr/) | Living | Architecture Decision Records |
+| [rubrica.md](rubrica.md) | Current | KYC/KYB bounty: rubric criterion → code, endpoints, tests and Testnet transactions (Spanish) |
+| [seguridad-privacidad.md](seguridad-privacidad.md) | Current | Threat model and known limits of the KYC/KYB demo (Spanish) |
+| [guion-demo.md](guion-demo.md) | Current | 3-minute demo video script (Spanish) |
+| [truway-upstream.md](truway-upstream.md) | Archived | Original Truway Proof of Spend README |
 
 Guides and diagrams in English and Spanish are on the
 [documentation site](https://truway.gitbook.io/docs).
