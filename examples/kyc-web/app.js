@@ -429,16 +429,25 @@ $("fix").onclick = () => { st.fixture = st.fixture === 0 ? 1 : 0; st.hash = null
 const EVENT_TEXT = { identity_submitted: "Solicitud registrada", identity_verified: "Verificada",
   identity_rejected: "Rechazada", identity_revoked: "Revocada" };
 async function addressEvents(addr) {
+  // Soroban RPC scans a bounded window per request and returns a cursor, so
+  // page forward from about a week back (its retention) to the latest ledger.
   const latest = (await server.getLatestLedger()).sequence;
   const topic = new S.Address(addr).toScVal().toXDR("base64");
   const filters = [{ type: "contract", contractIds: [CONTRACT_ID], topics: [["*", topic]] }];
-  let res;
-  for (const back of [100000, 17280, 2000]) {
-    try { res = await server.getEvents({ startLedger: Math.max(1, latest - back), filters, limit: 50 }); break; }
-    catch (e) { res = null; }
+  const ledgerOf = (cursor) => Number(BigInt(cursor.split("-")[0]) >> 32n);
+  const found = [];
+  let req = null;
+  for (const back of [120000, 60000, 17280, 2000]) {
+    try { req = await server.getEvents({ startLedger: Math.max(1, latest - back), filters, limit: 100 }); break; }
+    catch { req = null; }
   }
-  if (!res) throw new Error("No pudimos leer los eventos de Stellar.");
-  return (res.events || []).map((ev) => ({
+  if (!req) throw new Error("No pudimos leer los eventos de Stellar.");
+  for (let page = 0; page < 40; page++) {
+    found.push(...(req.events || []));
+    if (!req.cursor || ledgerOf(req.cursor) >= latest) break;
+    req = await server.getEvents({ cursor: req.cursor, filters, limit: 100 });
+  }
+  return found.map((ev) => ({
     name: S.scValToNative(ev.topic[0]),
     ledger: ev.ledger,
     at: ev.ledgerClosedAt,
