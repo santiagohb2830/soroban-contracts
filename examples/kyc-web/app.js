@@ -6,9 +6,10 @@
 // Testnet instance from deployments/testnet.json. The verifier console (port
 // 8002) opens this portal with ?contract=C… so both work on the same instance;
 // the choice is remembered, and ?contract=default goes back to this one.
-const DEFAULT_CONTRACT = "CCQA4TBJXJUE7BUNGNQVXC2EFZKBE3RYXU7DIZDT7AFX4UUZG6NGMQWB";
+const DEFAULT_CONTRACT = PORTAL_DEFAULTS.contract;
 const CONTRACT_ID = (() => {
   const q = new URLSearchParams(location.search).get("contract");
+  if (PUBLIC_PORTAL) return q && /^C[A-Z2-7]{55}$/.test(q) ? q : DEFAULT_CONTRACT;
   try {
     if (q === "default") localStorage.removeItem("truway-contract");
     else if (q && /^C[A-Z2-7]{55}$/.test(q)) {
@@ -20,9 +21,10 @@ const CONTRACT_ID = (() => {
 })();
 // verified-donations: donate() only succeeds when the donor (KYC) and the
 // organisation (KYB) are verified in the registry above. ?donations=C… overrides it.
-const DEFAULT_DONATIONS = "CBORGUTGMGJJQGOC2MR7VSLWH77FH7WKIKYMOU4CBHVTNDHOJVF6S4OJ";
+const DEFAULT_DONATIONS = PORTAL_DEFAULTS.donations;
 const DONATIONS_ID = (() => {
   const q = new URLSearchParams(location.search).get("donations");
+  if (PUBLIC_PORTAL) return q && /^C[A-Z2-7]{55}$/.test(q) ? q : DEFAULT_DONATIONS;
   try {
     if (q === "default") localStorage.removeItem("truway-donations");
     else if (q && /^C[A-Z2-7]{55}$/.test(q)) localStorage.setItem("truway-donations", q);
@@ -31,13 +33,13 @@ const DONATIONS_ID = (() => {
 })();
 // The organisation that verified-donations pays (fixed at deployment; the
 // contract has no getter) and the native XLM token contract on testnet.
-const DONATION_ORG = new URLSearchParams(location.search).get("org") || "GCUZNA6V4US562P2SNYHLID2FH2Z4GHF3AKWUNQJFMCQWN2D6FZBUPRI";
+const DONATION_ORG = new URLSearchParams(location.search).get("org") || PORTAL_DEFAULTS.organization;
 const XLM_SAC = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC";
 const RPC_URL = "https://soroban-testnet.stellar.org";
 const EXPERT = "https://stellar.expert/explorer/testnet";
 // Read-only simulations need any funded source account to load a sequence
 // number; it signs nothing. This is the demo admin of the instance.
-const READER = "GC2CQKPAJXJCFGYTM5X3KLDG3CXHVI7X2EHGDFKTK2IOB3L6LWGWFV46";
+const READER = PORTAL_DEFAULTS.reader;
 
 // `?motion=on` keeps the animations on a machine with reduced motion enabled
 // (Windows "Animation effects" off), e.g. for a live presentation. It is remembered.

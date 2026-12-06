@@ -1,9 +1,10 @@
 // Client of the SEP-10 / SEP-12 backend (services/sep12-kyc).
 // The JWT lives in memory only: it is never written to storage or shown.
 
-// Backend origin: ?api=https://… (remembered), ?api=default goes back to the local one.
-const DEFAULT_API = "http://127.0.0.1:8787";
+// Backend origin override. The public site only uses its configured SEP service.
+const DEFAULT_API = PORTAL_DEFAULTS.api;
 const API_ORIGIN = (() => {
+  if (PUBLIC_PORTAL) return DEFAULT_API;
   const q = new URLSearchParams(location.search).get("api");
   try {
     if (q === "default") localStorage.removeItem("truway-api");
