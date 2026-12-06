@@ -328,3 +328,8 @@ footer a { color: var(--gris); }
 .fixture dt { color: var(--gris, #5b6380); }
 .fixture dd { margin: 0; font-weight: 600; word-break: break-word; }
 @media (max-width: 720px) { .fields { grid-template-columns: 1fr; } }
+
+/* verifier review and tx links */
+.review { margin: 14px 0; padding: 14px 16px; border: 1px solid var(--linea-2); border-radius: var(--r-in); background: rgba(30, 66, 216, 0.04); }
+.review .sum { margin: 0 0 8px; }
+.txlink { font-weight: 700; color: var(--azul); }

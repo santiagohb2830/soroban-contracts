@@ -167,8 +167,10 @@
 
       <div class="card r" id="verifierCard" hidden>
         <h2>Panel del <em>verificador</em></h2>
-        <p>Tu dirección está autorizada como verificador. Las decisiones se firman con Rabet y quedan registradas en Stellar.</p>
+        <p>Tu dirección está autorizada como verificador. Revisa el expediente cifrado del servicio de identidad y firma la decisión con Rabet: queda registrada en Stellar.</p>
         <div class="field"><label for="vAddr">Dirección Stellar (G…)</label><input id="vAddr" placeholder="G…" autocomplete="off" spellcheck="false"></div>
+        <button class="btn ghost" id="vLoad"><span>Revisar expediente (SEP-12)</span><i class="spin"></i></button>
+        <div class="review" id="vReview" hidden></div>
         <div class="btns">
           <button class="btn" data-decide="verify"><span>Verificar</span><i class="spin"></i></button>
           <button class="btn ghost" data-decide="reject"><span>Rechazar</span><i class="spin"></i></button>

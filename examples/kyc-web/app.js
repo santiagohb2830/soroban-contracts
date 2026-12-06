@@ -387,18 +387,79 @@ async function checkVerifier() {
   if (!st.account) return;
   try { $("verifierCard").hidden = !(await simulate("is_verifier", [addrVal(st.account)])); } catch { $("verifierCard").hidden = true; }
 }
-document.querySelectorAll("[data-decide]").forEach((b) => (b.onclick = async () => {
-  const addr = $("vAddr").value.trim();
+// The verifier signs in with its own SEP-10 session; the backend only hands
+// over the dossier that matches a pending submission on Stellar.
+function renderReview(r) {
+  const box = $("vReview");
+  box.innerHTML = "";
+  if (!r) { box.hidden = true; return; }
+  const dl = document.createElement("dl");
+  dl.className = "sum";
+  const rows = [["Tipo", r.commitment.type === "organization" ? "Organización · KYB" : "Donante · KYC"],
+    ["Revisión", String(r.commitment.revision)], ["Huella", r.commitment.dataHash]];
+  for (const [k, v] of Object.entries(r.fields || {})) rows.push([LABELS_SEP9[k] || k, String(v)]);
+  for (const [k, v] of rows) {
+    const dt = document.createElement("dt"); dt.textContent = k;
+    const dd = document.createElement("dd"); dd.textContent = v;
+    if (k === "Huella") dd.className = "mono";
+    dl.append(dt, dd);
+  }
+  const note = document.createElement("p");
+  note.className = "meta";
+  note.textContent = r.commitment.linked ? "La huella coincide con la solicitud pendiente en Stellar." : "La huella no coincide con Stellar.";
+  box.append(dl, note);
+  box.hidden = false;
+}
+async function loadReview(addr) {
+  await ensureSession();
+  const r = await truwayApi.review(addr);
+  renderReview(r);
+  return r;
+}
+$("vLoad").onclick = async () => {
+  const addr = $("vAddr").value.trim(), btn = $("vLoad");
   clearMsg("msgV");
   if (!/^G[A-Z2-7]{55}$/.test(addr)) { msg("msgV", "Escribe una dirección Stellar válida (empieza por G).", "bad"); return; }
-  busy(b, true); msg("msgV", "Firma la decisión en Rabet…");
+  busy(btn, true);
   try {
-    const h = await invoke(b.dataset.decide, [addrVal(st.account), addrVal(addr)]);
-    const done = { verify: "verificada", reject: "rechazada", revoke: "revocada" }[b.dataset.decide];
-    msg("msgV", "Identidad " + done + ". Transacción " + h.slice(0, 10) + "…", "ok");
+    await loadReview(addr);
+    msg("msgV", "Expediente cargado. Revísalo antes de decidir.", "info");
+  } catch (e) {
+    renderReview(null);
+    const t = e.status === 409 ? "Esa dirección no tiene una solicitud pendiente que coincida con su expediente."
+      : e.status === 404 ? "Esa dirección no tiene expediente en el servicio de identidad." : explain(e);
+    msg("msgV", t, "bad");
+  } finally { busy(btn, false); }
+};
+document.querySelectorAll("[data-decide]").forEach((b) => (b.onclick = async () => {
+  const addr = $("vAddr").value.trim(), decision = b.dataset.decide;
+  clearMsg("msgV");
+  if (!/^G[A-Z2-7]{55}$/.test(addr)) { msg("msgV", "Escribe una dirección Stellar válida (empieza por G).", "bad"); return; }
+  busy(b, true);
+  try {
+    // Refresh right before signing: the dossier must still match the pending request.
+    if (decision !== "revoke") {
+      try { await loadReview(addr); }
+      catch (e) { if (e.status === 409 || e.status === 404) throw new Error("No hay una solicitud pendiente que coincida. Carga el expediente otra vez."); throw e; }
+    }
+    msg("msgV", "Firma la decisión en Rabet…");
+    const h = await invoke(decision, [addrVal(st.account), addrVal(addr)]);
+    const done = { verify: "verificada", reject: "rechazada", revoke: "revocada" }[decision];
+    renderReview(null);
+    const rec = await getRecord(addr).catch(() => null);
+    msg("msgV", "Identidad " + done + ". Estado en Stellar: " + (rec ? LABELS[rec.status] : "—") + ".", "ok");
+    showTx("msgV", h);
   } catch (e) { msg("msgV", explain(e), "bad"); }
   finally { busy(b, false); }
 }));
+// Appends a Stellar Expert link for a confirmed transaction under a message.
+function showTx(id, hash) {
+  const a = document.createElement("a");
+  a.href = EXPERT + "/tx/" + hash; a.target = "_blank"; a.rel = "noopener"; a.className = "txlink";
+  a.textContent = "Ver transacción " + hash.slice(0, 10) + "… en Stellar Expert";
+  $(id).appendChild(document.createElement("br"));
+  $(id).appendChild(a);
+}
 $("anyCheck").onclick = async () => {
   const addr = $("anyAddr").value.trim(), out = $("anyResult"), btn = $("anyCheck");
   if (!/^G[A-Z2-7]{55}$/.test(addr)) { out.innerHTML = '<div class="msg on bad">Escribe una dirección Stellar válida (empieza por G).</div>'; return; }
