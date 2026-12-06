@@ -51,6 +51,39 @@ class ApiError extends Error {
   constructor(status, code, message) { super(message); this.status = status; this.code = code; }
 }
 
+// The backend answers in English; the portal speaks plain Spanish. Known
+// messages first, then a sentence per error code or HTTP status.
+const ERROR_TEXT = {
+  "An address cannot change its identity type": "Esta cuenta ya se registró con otro tipo de identidad (donante u organización). Vuelve al paso 2 y elige el mismo tipo.",
+  "An active Stellar submission must be resolved before editing these fields": "Ya tienes una solicitud en revisión en Stellar. Espera la decisión del verificador antes de cambiar el expediente.",
+  "Complete all required fields before submitting to Stellar": "Completa y guarda el expediente en el paso 3 antes de firmar.",
+  "Another request updated this dossier. Retry with the current version": "Otra pestaña actualizó tu expediente al mismo tiempo. Vuelve a intentarlo.",
+  "The Stellar record belongs to a different identity type": "Tu registro en Stellar es de otro tipo de identidad. Vuelve al paso 2 y elige el mismo tipo.",
+  "No matching pending Stellar submission": "No hay una solicitud pendiente en Stellar que coincida con este expediente.",
+  "The access log is busy. Retry the review": "El registro de accesos está ocupado. Vuelve a intentarlo en unos segundos.",
+  "This demo accepts only the published synthetic fixtures": "Esta demostración solo acepta los datos de prueba publicados.",
+  "A funded Stellar testnet account is required": "Tu cuenta aún no existe en Testnet. Espera unos segundos y vuelve a intentarlo.",
+  "Unknown, expired or already consumed SEP-10 challenge": "El inicio de sesión (SEP-10) expiró. Vuelve a intentarlo.",
+  "Invalid or expired SEP-10 challenge": "El inicio de sesión (SEP-10) expiró. Vuelve a intentarlo.",
+  "No verified organization with a matching commitment": "Esta cuenta no tiene un perfil público de organización verificada.",
+};
+const CODE_TEXT = {
+  UNAUTHORIZED: "Tu sesión expiró. Vuelve a intentarlo: la página iniciará sesión otra vez (SEP-10).",
+  FORBIDDEN: "Esta cuenta no tiene permiso para esa acción.",
+  NOT_FOUND: "No encontramos un expediente para esta cuenta en el servicio de identidad.",
+  CONFLICT: "La solicitud choca con el estado actual de tu expediente. Recarga la página y vuelve a intentarlo.",
+  RATE_LIMITED: "Demasiadas solicitudes seguidas. Espera un minuto y vuelve a intentarlo.",
+  INVALID_REQUEST: "El servicio de identidad no aceptó la solicitud. Recarga la página y vuelve a intentarlo.",
+  REQUEST_TOO_LARGE: "La solicitud es demasiado grande.",
+  SERVICE_UNAVAILABLE: "El servicio de identidad no pudo consultar Stellar en este momento. Espera unos segundos y vuelve a intentarlo.",
+};
+const STATUS_CODE = { 400: "INVALID_REQUEST", 401: "UNAUTHORIZED", 403: "FORBIDDEN", 404: "NOT_FOUND", 409: "CONFLICT", 413: "REQUEST_TOO_LARGE",
+  429: "RATE_LIMITED", 502: "SERVICE_UNAVAILABLE", 503: "SERVICE_UNAVAILABLE", 504: "SERVICE_UNAVAILABLE" };
+function spanishError(status, code, message) {
+  const key = String(message || "").replace(/\.$/, "");
+  return ERROR_TEXT[key] || CODE_TEXT[code] || CODE_TEXT[STATUS_CODE[status]] || "El servicio de identidad rechazó la solicitud (error " + status + ").";
+}
+
 const session = { account: null, token: null };
 
 function clearSession() { session.account = null; session.token = null; }
@@ -73,7 +106,7 @@ async function apiFetch(path, { method = "GET", body, auth = true } = {}) {
   try { data = await res.json(); } catch {}
   if (!res.ok) {
     if (res.status === 401) clearSession();
-    throw new ApiError(res.status, data.code || "HTTP_" + res.status, data.error || "El servicio rechazó la solicitud.");
+    throw new ApiError(res.status, data.code || "HTTP_" + res.status, spanishError(res.status, data.code, data.error));
   }
   return data;
 }

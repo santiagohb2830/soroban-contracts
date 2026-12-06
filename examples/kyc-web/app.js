@@ -135,6 +135,12 @@ function explain(e) {
     if (/reject|denied|cancel/i.test(t)) return "Cancelaste la solicitud en Rabet.";
     if (/network|passphrase/i.test(t)) return "Cambia la red de Rabet a Testnet y vuelve a intentar.";
   }
+  // Stellar SDK and browser errors arrive in English: say what happened in plain Spanish.
+  if (/account not found|Account .* not found/i.test(t)) return "Esta cuenta aún no existe en Testnet. Vuelve al paso 1 para crearla.";
+  if (/failed to fetch|networkerror|network error|load failed|timeout|status code 5\d\d|ECONN/i.test(t))
+    return "La red de prueba de Stellar no respondió a tiempo. Espera unos segundos y vuelve a intentarlo.";
+  if (/status code 429|rate limit/i.test(t)) return "La red de prueba de Stellar recibió demasiadas solicitudes. Espera un minuto y vuelve a intentarlo.";
+  if (/HostError|Simulación fallida/.test(t)) return "Stellar rechazó la operación al simularla, así que no se envió nada. Recarga la página y vuelve a intentarlo.";
   return t;
 }
 
