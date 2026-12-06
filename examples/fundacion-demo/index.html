@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Fundación Semillas de Paz (ficticia) · demo Stellar Testnet</title>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<p class="demo">Organización <b>ficticia</b> para la demo Truway KYC/KYB en Stellar Testnet. No es una entidad real y no recibe dinero real.</p>
+<main>
+  <p class="eyebrow">Sitio oficial de la organización (demo)</p>
+  <h1>Fundación Semillas de Paz <span>(ficticia)</span></h1>
+  <p class="lede">Este sitio existe para una sola cosa: demostrar que la cuenta de Stellar que recibe las donaciones pertenece a la organización, igual que lo hacen los anchors y las wallets con el estándar SEP-1.</p>
+
+  <section>
+    <h2>Nuestra cuenta en Stellar</h2>
+    <p class="acct">GCJ7KGW4OB6TJOBBM5GHEPHRZCVMZOTHVERI7GVNCYFK53HGGPSJL3NP</p>
+    <p>Esta es la única cuenta con la que recibimos donaciones. Si alguien te pide donar a otra dirección, no somos nosotros.</p>
+    <ol>
+      <li>La cuenta declara este dominio como su <code>home_domain</code> en Stellar.</li>
+      <li>Este dominio publica la misma cuenta en <a href="/.well-known/stellar.toml">/.well-known/stellar.toml</a> (campo <code>ACCOUNTS</code>).</li>
+      <li>El portal de Truway comprueba los dos lados desde tu navegador, junto con el KYB verificado en el registro de identidad.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Datos públicos (ficticios)</h2>
+    <dl>
+      <dt>NIT</dt><dd>900123456-8</dd>
+      <dt>Matrícula</dt><dd>S0098765</dd>
+      <dt>Dirección</dt><dd>Carrera 7 # 40-62, Bogotá (dirección ficticia)</dd>
+    </dl>
+  </section>
+
+  <p class="links">
+    <a href="https://truway-kyc-portal.onrender.com">Donar con identidad verificada (portal Truway)</a>
+    <a href="https://stellar.expert/explorer/testnet/account/GCJ7KGW4OB6TJOBBM5GHEPHRZCVMZOTHVERI7GVNCYFK53HGGPSJL3NP">Ver la cuenta en Stellar Expert</a>
+  </p>
+</main>
+</body>
+</html>

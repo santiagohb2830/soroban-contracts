@@ -10,11 +10,14 @@
 //   node scripts/instance-admin.ts demo-verifier <roles.dpapi> <registry C…> <output file>
 //     Creates and funds the judges' demo verifier, names it with add_verifier and writes
 //     DEMO_VERIFIER_SECRET for Render to <output file> (paste it, then delete the file).
+//   node scripts/instance-admin.ts home-domain  <roles.dpapi> <domain>
+//     Sets the organization account's home_domain (SEP-1), so wallets and the portal can check that
+//     <domain>/.well-known/stellar.toml lists the account that receives the donations.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
-import { Address, Contract, Keypair, StrKey } from "@stellar/stellar-sdk";
-import { fund, read, requireTestnetOptIn, send } from "./testnet-helpers.ts";
+import { Address, Contract, Keypair, Operation, StrKey } from "@stellar/stellar-sdk";
+import { build, fund, read, requireTestnetOptIn, send, submit } from "./testnet-helpers.ts";
 
 const [command, rolesPath, target, account] = process.argv.slice(2);
 assert.ok(command && rolesPath, "Usage: node scripts/instance-admin.ts <command> <roles.dpapi> ...");
@@ -34,6 +37,13 @@ if (command === "render-env") {
 }
 
 requireTestnetOptIn();
+if (command === "home-domain") {
+  assert.ok(target && /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(target) && target.length <= 32, "Pass a domain of up to 32 characters");
+  const organization = Keypair.fromSecret(roles.organization);
+  await submit("set home_domain", organization, await build(organization, Operation.setOptions({ homeDomain: target })));
+  console.log(`${organization.publicKey()} now declares home_domain ${target}`);
+  process.exit(0);
+}
 assert.ok(target && StrKey.isValidContract(target), "Pass the registry contract ID");
 if (command === "demo-verifier") {
   assert.ok(account, "Pass the output file");

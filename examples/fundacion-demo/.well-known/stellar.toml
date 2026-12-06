@@ -1,0 +1,13 @@
+# SEP-1 de una organización FICTICIA usada en la demo Truway KYC/KYB (Legacy Ledger 2026, Stellar Testnet).
+# No es una entidad real y no recibe dinero real. Este archivo une la cuenta de Stellar con este sitio web:
+# la cuenta declara home_domain = este dominio, y este dominio declara la cuenta en ACCOUNTS.
+VERSION = "2.7.0"
+NETWORK_PASSPHRASE = "Test SDF Network ; September 2015"
+ACCOUNTS = ["GCJ7KGW4OB6TJOBBM5GHEPHRZCVMZOTHVERI7GVNCYFK53HGGPSJL3NP"]
+
+[DOCUMENTATION]
+ORG_NAME = "Fundación Semillas de Paz (ficticia)"
+ORG_URL = "https://fundacion-semillas-demo.onrender.com"
+ORG_DESCRIPTION = "Organización ficticia para demostrar donaciones con KYC/KYB en Stellar Testnet. Recibe donaciones solo a través del contrato verified-donations."
+ORG_PHYSICAL_ADDRESS = "Carrera 7 # 40-62, Bogotá (dirección ficticia)"
+ORG_OFFICIAL_EMAIL = "contacto@example.invalid"
