@@ -333,3 +333,5 @@ footer a { color: var(--gris); }
 .review { margin: 14px 0; padding: 14px 16px; border: 1px solid var(--linea-2); border-radius: var(--r-in); background: rgba(30, 66, 216, 0.04); }
 .review .sum { margin: 0 0 8px; }
 .txlink { font-weight: 700; color: var(--azul); }
+.pill.ok { background: rgba(15, 123, 77, 0.12); color: #0f7b4d; }
+.pill.bad { background: rgba(180, 35, 24, 0.1); color: #b42318; }

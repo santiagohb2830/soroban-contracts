@@ -28,6 +28,10 @@ const DONATIONS_ID = (() => {
     return localStorage.getItem("truway-donations") || DEFAULT_DONATIONS;
   } catch { return q && /^C[A-Z2-7]{55}$/.test(q) ? q : DEFAULT_DONATIONS; }
 })();
+// The organisation that verified-donations pays (fixed at deployment; the
+// contract has no getter) and the native XLM token contract on testnet.
+const DONATION_ORG = new URLSearchParams(location.search).get("org") || "GCUZNA6V4US562P2SNYHLID2FH2Z4GHF3AKWUNQJFMCQWN2D6FZBUPRI";
+const XLM_SAC = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC";
 const RPC_URL = "https://soroban-testnet.stellar.org";
 const EXPERT = "https://stellar.expert/explorer/testnet";
 // Read-only simulations need any funded source account to load a sequence
@@ -131,10 +135,10 @@ function explain(e) {
 }
 
 // ---- Stellar helpers ----
-async function simulate(method, args, source = READER) {
+async function simulate(method, args, source = READER, contract = CONTRACT_ID) {
   const account = await server.getAccount(source);
   const tx = new S.TransactionBuilder(account, { fee: S.BASE_FEE, networkPassphrase: PASSPHRASE })
-    .addOperation(new S.Contract(CONTRACT_ID).call(method, ...args)).setTimeout(30).build();
+    .addOperation(new S.Contract(contract).call(method, ...args)).setTimeout(30).build();
   const sim = await server.simulateTransaction(tx);
   if (!Rpc.Api.isSimulationSuccess(sim)) throw new Error(sim.error || "Simulación fallida");
   return S.scValToNative(sim.result.retval);
@@ -144,10 +148,10 @@ function stage(name, state) {
   if (li) li.className = state || "";
 }
 function resetStages() { ["sign", "send", "confirm"].forEach((n) => stage(n, "")); }
-async function invoke(method, args, staged = false) {
+async function invoke(method, args, staged = false, contract = CONTRACT_ID) {
   const account = await server.getAccount(st.account);
   const tx = new S.TransactionBuilder(account, { fee: S.BASE_FEE, networkPassphrase: PASSPHRASE })
-    .addOperation(new S.Contract(CONTRACT_ID).call(method, ...args)).setTimeout(120).build();
+    .addOperation(new S.Contract(contract).call(method, ...args)).setTimeout(120).build();
   const prepared = await server.prepareTransaction(tx);
   if (staged) stage("sign", "active");
   const res = await window.rabet.sign(prepared.toXDR(), "testnet");
@@ -367,6 +371,7 @@ function renderMine() {
   $("evidence").href = st.tx ? EXPERT + "/tx/" + st.tx : EXPERT + "/contract/" + CONTRACT_ID;
   $("mine").hidden = !st.account;
   if (st.account) $("check").click();
+  renderDonation();
 }
 $("check").onclick = async () => {
   if (!st.account) return;
@@ -460,6 +465,49 @@ function showTx(id, hash) {
   $(id).appendChild(document.createElement("br"));
   $(id).appendChild(a);
 }
+// ---- Donation gated on KYC and KYB (verified-donations) ----
+const DONATION_ERRORS = { 1: "El monto debe ser mayor que cero.",
+  2: "Tu identidad de donante (KYC) aún no está verificada. No se movió ningún fondo.",
+  3: "La organización (KYB) no está verificada. No se movió ningún fondo." };
+const xlm = (stroops) => (Number(stroops) / 1e7).toLocaleString("es-CO", { maximumFractionDigits: 2 });
+async function orgBalance() { return simulate("balance", [addrVal(DONATION_ORG)], READER, XLM_SAC); }
+async function renderDonation() {
+  $("dOrg").textContent = short(DONATION_ORG);
+  $("dContract").textContent = short(DONATIONS_ID);
+  try {
+    const [org, me, bal] = await Promise.all([
+      simulate("is_verified", [addrVal(DONATION_ORG), kindVal("Org")]),
+      st.account ? simulate("is_verified", [addrVal(st.account), kindVal("Donor")]) : false,
+      orgBalance(),
+    ]);
+    $("dOrgState").textContent = org ? "KYB verificada" : "KYB sin verificar";
+    $("dOrgState").className = "pill " + (org ? "ok" : "bad");
+    $("dMeState").textContent = me ? "KYC verificado" : "KYC sin verificar";
+    $("dMeState").className = "pill " + (me ? "ok" : "bad");
+    $("dBalance").textContent = xlm(bal) + " XLM";
+  } catch (e) { msg("msgD", explain(e), "bad"); }
+}
+$("donate").onclick = async () => {
+  clearMsg("msgD");
+  const amount = Number(String($("dAmount").value).replace(",", "."));
+  if (!st.account || !window.rabet) { msg("msgD", "Primero conecta tu wallet en el paso 1.", "bad"); return; }
+  if (!(amount > 0)) { msg("msgD", "Escribe un monto en XLM mayor que cero.", "bad"); return; }
+  const btn = $("donate"); busy(btn, true);
+  try {
+    const before = await orgBalance();
+    msg("msgD", "Firma la donación en Rabet…");
+    const stroops = BigInt(Math.round(amount * 1e7));
+    const h = await invoke("donate", [addrVal(st.account), S.nativeToScVal(stroops, { type: "i128" })], false, DONATIONS_ID);
+    const after = await orgBalance();
+    st.donationTx = h; save();
+    msg("msgD", "Donación enviada. La organización pasó de " + xlm(before) + " a " + xlm(after) + " XLM.", "ok");
+    showTx("msgD", h);
+    renderDonation();
+  } catch (e) {
+    const m = errText(e).match(/Error\(Contract, #(\d+)\)/);
+    msg("msgD", m && DONATION_ERRORS[m[1]] ? DONATION_ERRORS[m[1]] : explain(e), "bad");
+  } finally { busy(btn, false); }
+};
 $("anyCheck").onclick = async () => {
   const addr = $("anyAddr").value.trim(), out = $("anyResult"), btn = $("anyCheck");
   if (!/^G[A-Z2-7]{55}$/.test(addr)) { out.innerHTML = '<div class="msg on bad">Escribe una dirección Stellar válida (empieza por G).</div>'; return; }

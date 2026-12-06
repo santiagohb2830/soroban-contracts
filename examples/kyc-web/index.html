@@ -165,6 +165,21 @@
         <div class="msg" id="msg5" role="status"></div>
       </div>
 
+      <div class="card r" id="donateCard">
+        <h2>Donar con <em>identidad verificada</em></h2>
+        <p>El contrato <span class="mono" id="dContract">—</span> solo transfiere si el donante tiene KYC verificado y la organización tiene KYB verificado. Si no, la transacción se rechaza y no se mueve ningún fondo.</p>
+        <dl class="sum">
+          <dt>Organización</dt><dd><span class="mono" id="dOrg">—</span> <span class="pill" id="dOrgState">—</span></dd>
+          <dt>Tú (donante)</dt><dd><span class="pill" id="dMeState">—</span></dd>
+          <dt>Saldo de la organización</dt><dd class="mono" id="dBalance">—</dd>
+        </dl>
+        <div class="lookup">
+          <div class="field"><label for="dAmount">Monto (XLM de prueba)</label><input id="dAmount" value="10" inputmode="decimal" autocomplete="off"></div>
+          <button class="btn" id="donate"><span>Donar con Rabet</span><i class="spin"></i></button>
+        </div>
+        <div class="msg" id="msgD" role="status"></div>
+      </div>
+
       <div class="card r" id="verifierCard" hidden>
         <h2>Panel del <em>verificador</em></h2>
         <p>Tu dirección está autorizada como verificador. Revisa el expediente cifrado del servicio de identidad y firma la decisión con Rabet: queda registrada en Stellar.</p>
