@@ -138,7 +138,17 @@ function explain(e) {
 }
 
 // ---- Stellar helpers ----
+// Public Soroban RPC sometimes drops one of several parallel reads; retry those, never contract errors.
 async function simulate(method, args, source = READER, contract = CONTRACT_ID) {
+  for (let attempt = 1; ; attempt++) {
+    try { return await simulateOnce(method, args, source, contract); }
+    catch (e) {
+      if (attempt >= 3 || /Error\(Contract/.test(String(e && e.message))) throw e;
+      await new Promise((r) => setTimeout(r, 500 * attempt));
+    }
+  }
+}
+async function simulateOnce(method, args, source, contract) {
   const account = await server.getAccount(source);
   const tx = new S.TransactionBuilder(account, { fee: S.BASE_FEE, networkPassphrase: PASSPHRASE })
     .addOperation(new S.Contract(contract).call(method, ...args)).setTimeout(30).build();
