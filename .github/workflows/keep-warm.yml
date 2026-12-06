@@ -1,0 +1,57 @@
+name: Keep demo warm
+
+# Render's free web services sleep after 15 minutes without traffic. During the
+# judging window this pings the public demo so judges do not wait for a cold
+# start. After the cutoff date the job skips every step.
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+# Only public HTTPS requests: the job needs no access to the repository.
+permissions: {}
+
+concurrency:
+  group: keep-warm
+  cancel-in-progress: true
+
+env:
+  API_URL: https://truway-kyc-api.onrender.com
+  PORTAL_URL: https://truway-kyc-portal.onrender.com
+  # Last day (UTC) on which the demo is pinged.
+  LAST_DAY: '2026-12-13'
+
+jobs:
+  ping:
+    name: Ping portal and SEP backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the cutoff date
+        id: window
+        run: |
+          if [[ "$(date -u +%F)" > "$LAST_DAY" ]]; then
+            echo "Past $LAST_DAY: nothing to do."
+            echo "active=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "active=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Wake the SEP backend
+        if: steps.window.outputs.active == 'true'
+        run: |
+          curl --fail --silent --show-error --location \
+            --retry 5 --retry-delay 15 --retry-all-errors \
+            --connect-timeout 20 --max-time 90 \
+            --output /dev/null --write-out 'stellar.toml: HTTP %{http_code} in %{time_total}s\n' \
+            "${API_URL%/}/.well-known/stellar.toml"
+
+      - name: Load the portal
+        if: steps.window.outputs.active == 'true'
+        run: |
+          curl --fail --silent --show-error --location \
+            --retry 3 --retry-delay 10 --retry-all-errors \
+            --connect-timeout 20 --max-time 60 \
+            --output /dev/null --write-out 'portal: HTTP %{http_code} in %{time_total}s\n' \
+            "${PORTAL_URL%/}/"
