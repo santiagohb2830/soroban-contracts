@@ -1,0 +1,49 @@
+{
+  "treasury": "CABGK3QAHE6ELLSGTA4UVKTBB44MPAHPG7SJTVB3TWNO3NPTWJQEIIYX",
+  "appointed": "8e4a9ea983fa2a188f3e3f88227f5ad5f245a8d6387eff37ecee6b02370281c6",
+  "removed": "be28e32363a48d55611a9e9ac4866745f679bc59b84eaf253b93d6642fa567e2",
+  "kyc": "c58e8ce8f5819dc7b6781825abfcd011b9a5c45ffb0c5066d2dcdcb717f3ce79",
+  "kyb": "7f598546a33a60bd0b51c96a90afeee520817d425ce9eff2a27c4ddad71bfc10",
+  "donorVerified": "065b672d8d1c0c68c27f38b7319cf3a70c8d7a23bb1a88a06a539bf86fe9cc83",
+  "organizationVerified": "3b3617e0902c04212ba07793de1b54209db7d78e8390a8e6510e180681dd1b99",
+  "donation": "c843ccde82de07ff3f0138d16bb2c2fa6260cdff8af679442457991da44fb231",
+  "revocation": "f5ef56a8238c18024cb2934f26605aef50f60e1c42a325180a6e4bb401754b4b",
+  "rejections": [
+    {
+      "label": "Before KYC",
+      "error": 2,
+      "before": [
+        "99998783058",
+        "99997615969"
+      ],
+      "after": [
+        "99998783058",
+        "99997615969"
+      ]
+    },
+    {
+      "label": "Before KYB",
+      "error": 3,
+      "before": [
+        "99998783058",
+        "99997615969"
+      ],
+      "after": [
+        "99998783058",
+        "99997615969"
+      ]
+    },
+    {
+      "label": "After KYC revocation",
+      "error": 2,
+      "before": [
+        "99973774660",
+        "100022615969"
+      ],
+      "after": [
+        "99973774660",
+        "100022615969"
+      ]
+    }
+  ]
+}

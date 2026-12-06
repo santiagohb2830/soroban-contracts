@@ -155,3 +155,32 @@ el panel de verificación con la segunda cuenta y el comprobante público de la
 donación. La organización de la tabla ya quedó aprobada en la prueba inicial.
 
 Para comprobar la evidencia existente sin wallet ni transacciones nuevas, ejecuta desde services/sep12-kyc: node scripts/check-unified-evidence.ts. El índice RPC solo conserva eventos durante su ventana de retención. Los hashes de Horizon siguen siendo comprobantes históricos mientras Testnet los conserve.
+
+## Validación independiente del backend público
+
+La prueba usó Render, el registro compartido y tres cuentas ficticias nuevas.
+Para evitar movimientos en la tesorería de la demo, desplegó otra tesorería
+con el mismo WASM y una organización propia. No usó cuentas de Andrés.
+
+- SEP-10 autenticó al donante, la organización y el verificador temporal.
+- SEP-12 creó los dos expedientes y confirmó el cambio de NEEDS_INFO a
+  PROCESSING, luego ACCEPTED. Tras revocar, el donante volvió a NEEDS_INFO
+  y la organización conservó ACCEPTED.
+- Las lecturas cruzadas por ID devolvieron 404 en ambos sentidos. El borrado
+  ajeno devolvió 401 y la revisión sin permiso devolvió 403. Solo el verificador
+  autorizado obtuvo los campos ficticios de los expedientes pendientes. Al
+  retirar su rol, su sesión vigente recibió 403 en la ruta de revisión.
+- Testnet confirmó la [donación de 2,5 XLM](https://horizon-testnet.stellar.org/transactions/c843ccde82de07ff3f0138d16bb2c2fa6260cdff8af679442457991da44fb231)
+  y la [revocación](https://horizon-testnet.stellar.org/transactions/f5ef56a8238c18024cb2934f26605aef50f60e1c42a325180a6e4bb401754b4b).
+  Los rechazos antes de KYC, antes de KYB y tras revocar fueron simulaciones
+  con ambos saldos intactos. La prueba borró sus expedientes de Render y
+  retiró el verificador temporal. [Hashes y saldos](../services/sep12-kyc/evidence/render-public-review.json).
+- En una prueba separada se creó un expediente ficticio, se reinició el
+  backend de Render y se volvió a leer el mismo ID, revisión, huella y
+  contrato en PostgreSQL. Se eliminó el expediente al terminar.
+
+La [regresión de configuración](../examples/kyc-web/config.test.mjs) comprueba
+la raíz de Render, incluso con configuración antigua guardada, y el arranque
+local con sus valores y parámetros existentes. Verificar la raíz en Render
+después de desplegar esta versión. El recorrido de interfaz con firmas
+Rabet sigue pendiente.

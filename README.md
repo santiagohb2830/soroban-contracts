@@ -1,6 +1,6 @@
 # Truway Soroban Contracts
 
-[![CI](https://github.com/truway-xyz/soroban-contracts/actions/workflows/ci.yml/badge.svg)](https://github.com/truway-xyz/soroban-contracts/actions/workflows/ci.yml)
+[![CI](https://github.com/santiagohb2830/soroban-contracts/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/santiagohb2830/soroban-contracts/actions/workflows/ci.yml?query=branch%3Amain)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Docs](https://img.shields.io/badge/docs-truway.gitbook.io-1E42D8.svg)](https://truway.gitbook.io/docs)
 

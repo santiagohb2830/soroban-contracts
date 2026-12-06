@@ -17,7 +17,6 @@ el alcance de cada comprobación.
 La [prueba previa con Rabet](../services/sep12-kyc/evidence/README.md#firma-real-con-rabet)
 confirmó la firma SEP-10 y el acceso a SEP-12. Falta ensayar en el portal público
 la secuencia completa con Rabet, las dos identidades, la transferencia, la
-revocación y un nuevo intento rechazado con saldos iguales. La persistencia
-también debe comprobarse tras reiniciar o redesplegar el backend de Render.
+revocación y un nuevo intento rechazado con saldos iguales. La persistencia se verificó tras reiniciar el backend de Render y volver a leer el expediente cifrado. La [validación del backend público](deploy-unified-demo.md#validación-independiente-del-backend-público) también cubre los permisos de revisión y el aislamiento entre titulares.
 El despliegue automático desde GitHub sigue pendiente de vincular la
 integración al repositorio y comprobar su primer disparo.
