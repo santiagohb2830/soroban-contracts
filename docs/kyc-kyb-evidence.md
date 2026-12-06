@@ -17,7 +17,7 @@ el alcance de cada comprobación.
 | Función | Implementación | Comprobación |
 |---|---|---|
 | Portal desde la URL corta y aviso de arranque | [`config.js`](../examples/kyc-web/config.js), [`api.js`](../examples/kyc-web/api.js) | Abrir `https://truway-kyc-portal.onrender.com` sin parámetros |
-| Probar sin wallet | Cuenta temporal de Testnet en `sessionStorage` de la pestaña, fondeada con Friendbot ([`api.js`](../examples/kyc-web/api.js)) | Paso 1 del [README](../README.md#pruébalo-en-3-minutos) |
+| Probar sin wallet | Cuenta temporal de Testnet en `localStorage` de ese navegador, fondeada con Friendbot ([`api.js`](../examples/kyc-web/api.js)) | Paso 1 del [README](../README.md#pruébalo-en-3-minutos) |
 | Estados SEP-12 completos | `REJECTED` y `provided_fields` por campo en [`sep12.ts`](../services/sep12-kyc/src/sep12.ts) | Prueba “SEP-12 reports REJECTED…” |
 | Consentimiento Ley 1581 | Campo `consent_ley_1581` y `consent_at` fuera de la huella ([migración 002](../services/sep12-kyc/migrations/002-consent-audit.sql)) | Prueba “Habeas Data consent…” |
 | Quién consultó mis datos | Bitácora encadenada por hash, `GET /demo/audit` ([`audit.ts`](../services/sep12-kyc/src/audit.ts)) | Prueba “Verifier reads append a hash-chained access log…” |
