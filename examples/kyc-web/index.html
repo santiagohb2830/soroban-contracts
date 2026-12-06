@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com chrome-extension:; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://truway-kyc-api.onrender.com https://truway-sep-testnet.onrender.com https://soroban-testnet.stellar.org https://horizon-testnet.stellar.org https://friendbot.stellar.org http://localhost:* http://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com chrome-extension:; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://truway-kyc-api.onrender.com https://fundacion-semillas-demo.onrender.com https://truway-sep-testnet.onrender.com https://soroban-testnet.stellar.org https://horizon-testnet.stellar.org https://friendbot.stellar.org http://localhost:* http://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>truway · Portal de identidad</title>
 <link rel="icon" href="assets/truway-mark.svg" type="image/svg+xml">
@@ -55,6 +55,20 @@
       <p class="eyebrow r">Identidad digital · Donaciones</p>
       <h1 id="h1" class="r" tabindex="-1">Donaciones con <em>identidad verificable</em></h1>
       <p class="sub r">Verifica donantes y organizaciones en Stellar, sin publicar sus datos personales en la blockchain.</p>
+      <button type="button" class="seal-card r" id="heroOrg" hidden aria-describedby="heroFacts">
+        <span class="seal" aria-hidden="true">
+          <svg viewBox="0 0 120 120"><defs><path id="sealRing" d="M60 60 m-46 0 a46 46 0 1 1 92 0 a46 46 0 1 1 -92 0"/></defs>
+            <circle cx="60" cy="60" r="57" class="ring"/><circle cx="60" cy="60" r="35" class="core"/>
+            <text><textPath href="#sealRing">VERIFICADA · KYB · STELLAR TESTNET · TRUWAY ·</textPath></text>
+            <path d="M46 61 l10 10 l19 -22" class="tick"/></svg>
+        </span>
+        <span class="seal-text">
+          <span class="eyebrow">Fundación que recibe las donaciones</span>
+          <b id="heroName">Fundación verificada</b>
+          <span class="seal-facts" id="heroFacts"></span>
+        </span>
+        <em class="go">Ver ficha pública</em>
+      </button>
       <div class="card r connect">
         <h2>Empieza aquí</h2>
         <p>Para recorrer la demo no necesitas instalar nada: <b>Probar sin wallet</b> crea una cuenta de Testnet en tu navegador. Cada solicitud se firma con tu propia dirección Stellar; nadie más puede registrarse en tu nombre.</p>

@@ -344,6 +344,7 @@ const FIXTURES = {
   Donor: [
     { first_name: "Donante", last_name: "Demo", id_type: "CC", id_number: "DEMO-0001", email_address: "donante@example.invalid" },
     { first_name: "Donante", last_name: "Demo", id_type: "CC", id_number: "DEMO-0002", email_address: "donante@example.invalid" },
+    { first_name: "Persona", last_name: "Sancionada", id_type: "CC", id_number: "DEMO-0666", email_address: "sancionada@example.invalid" },
   ],
   Org: [
     { "organization.name": "Fundación Semillas de Paz (ficticia)", "organization.VAT_number": "900123456-8",
@@ -357,7 +358,7 @@ const LABELS_SEP9 = {
   email_address: "Correo", "organization.name": "Organización", "organization.VAT_number": "NIT",
   "organization.registration_number": "Matrícula / registro", "organization.registered_address": "Dirección",
 };
-if (st.fixture !== 0 && st.fixture !== 1) st.fixture = 0;
+if (![0, 1, 2].includes(st.fixture)) st.fixture = 0;
 
 // The JWT is kept in memory, so a reload signs in again (Rabet asks; the demo account signs silently).
 async function ensureSession() {
@@ -373,6 +374,7 @@ function renderFields() {
   $("h3").textContent = org ? "Expediente de la organización" : "Expediente del donante";
   $("formTitle").textContent = org ? "Organización (KYB)" : "Donante (KYC)";
   $("switchKind").textContent = org ? "Cambiar a donante (KYC)" : "Cambiar a organización (KYB)";
+  if (!FIXTURES[st.kind][st.fixture]) st.fixture = 0;
   const box = $("fields");
   box.innerHTML = "";
   FIXTURES[st.kind].forEach((fx, i) => {
@@ -381,7 +383,8 @@ function renderFields() {
     card.className = "fixture" + (st.fixture === i ? " on" : "");
     card.setAttribute("aria-pressed", st.fixture === i);
     const title = document.createElement("b");
-    title.textContent = "Expediente ficticio " + (i + 1) + (i === 1 ? " · para corregir un rechazo" : "");
+    title.textContent = "Expediente ficticio " + (i + 1) + (i === 1 ? " · para corregir un rechazo"
+      : i === 2 ? " · aparece en una lista restrictiva ficticia" : "");
     const dl = document.createElement("dl");
     for (const [k, v] of Object.entries(fx)) {
       const dt = document.createElement("dt"); dt.textContent = LABELS_SEP9[k] || k;
@@ -416,7 +419,8 @@ $("toSign").onclick = async () => {
     }
     if (c.account !== st.account) throw new Error("El expediente no corresponde a tu cuenta conectada.");
     st.customerId = id; st.hash = c.dataHash; st.revision = c.revision; st.hashVersion = c.hashVersion; save();
-    entityName = st.kind === "Org" ? FIXTURES.Org[st.fixture]["organization.name"] : "Donante Demo";
+    const fx = FIXTURES[st.kind][st.fixture];
+    entityName = st.kind === "Org" ? fx["organization.name"] : fx.first_name + " " + fx.last_name;
     renderFields();
     msg("msg3", "Expediente guardado. Revisión " + c.revision + ".", "ok");
     setTimeout(() => go(4), 500);
@@ -570,7 +574,10 @@ $("juryGo").onclick = async () => {
     await truwayApi.approveAsJury(code);
     await $("check").onclick();
   } catch (e) {
-    msg("msg5", e.status === 403 ? "Ese no es el código de jurado. Cópialo tal cual del README." : explain(e), "bad");
+    msg("msg5", e.status === 403 ? "Ese no es el código de jurado. Cópialo tal cual del README."
+      : e.code === "SCREENING_HIT" ? "El filtro de listas restrictivas encontró una posible coincidencia (listas ficticias de sanciones y PEP). " +
+        "El verificador automático no aprueba estos casos: un verificador humano debe revisarlo. Para seguir la demo, usa “Corregir y reenviar” con otro expediente."
+      : explain(e), "bad");
   } finally { busy(btn, false); }
 };
 // Rejected or revoked: switch to the other fixture (the correction) and resubmit.
@@ -656,7 +663,17 @@ function renderReview(r) {
   note.className = "meta";
   note.textContent = r.commitment.linked ? "La huella coincide con la solicitud pendiente en Stellar." : "La huella no coincide con Stellar.";
   box.append(dl, note);
+  if (r.screening) box.append(screeningNote(r.screening));
   box.hidden = false;
+}
+// Sanctions / PEP screening result for the verifier (fictitious lists in this demo).
+const MATCH_TEXT = { name: "nombre", document: "documento" };
+function screeningNote(sc) {
+  const p = el("p", "proof " + (sc.clear ? "ok" : "bad"));
+  if (sc.clear) p.textContent = "Listas restrictivas: sin coincidencias en " + sc.lists.length + " listas ficticias (sanciones y PEP).";
+  else p.textContent = "Listas restrictivas: posible coincidencia en " + sc.hits.map((h) => h.listName + " (por " +
+    h.match.map((m) => MATCH_TEXT[m] || m).join(" y ") + ")").join("; ") + ". Revisa con cuidado: lo normal es rechazar y pedir aclaración.";
+  return p;
 }
 async function loadReview(addr) {
   await ensureSession();
@@ -792,6 +809,43 @@ async function checkCommitment(prof, account, onChainHex) {
   return { ok: !problems.length, problems, mine, fields, algorithm: c.algorithm };
 }
 
+// SEP-1 domain check: the account's home_domain must publish this account in its own stellar.toml.
+// It ties the on-chain identity to a website the foundation controls, as anchors and wallets do.
+const HORIZON = "https://horizon-testnet.stellar.org";
+const tomlString = (text, key) => { const m = new RegExp("^\\s*" + key + "\\s*=\\s*\"([^\"]*)\"", "m").exec(text); return m ? m[1] : null; };
+const normName = (t) => String(t || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const domainCache = new Map();
+function checkDomain(account) {
+  if (!domainCache.has(account)) domainCache.set(account, (async () => {
+    const acc = await fetch(HORIZON + "/accounts/" + account).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    const domain = acc && acc.home_domain;
+    if (!domain) return { state: "none" };
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(domain)) return { state: "bad", domain };
+    const url = "https://" + domain + "/.well-known/stellar.toml";
+    let text;
+    try {
+      const r = await fetch(url, { cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
+      if (!r.ok) throw new Error(String(r.status));
+      text = (await r.text()).slice(0, 65536);
+    } catch { return { state: "unreachable", domain, url }; }
+    const list = /^\s*ACCOUNTS\s*=\s*\[([^\]]*)\]/m.exec(text);
+    const accounts = list ? [...list[1].matchAll(/"(G[A-Z2-7]{55})"/g)].map((m) => m[1]) : [];
+    return { state: accounts.includes(account) ? "ok" : "notlisted", domain, url,
+      orgName: tomlString(text, "ORG_NAME"), orgUrl: tomlString(text, "ORG_URL") };
+  })());
+  return domainCache.get(account);
+}
+function domainRow(d, name) {
+  if (d.state === "none") return el("span", "badge warn", "La cuenta no declara un dominio (home_domain)");
+  if (d.state === "bad") return el("span", "badge bad", "Dominio no válido: " + d.domain);
+  if (d.state === "unreachable") return frag(el("span", "mono", d.domain), " ", el("span", "badge warn", "No pudimos leer su stellar.toml"));
+  if (d.state === "notlisted") return frag(link(d.url, d.domain), " ", el("span", "badge bad", "Su stellar.toml no incluye esta cuenta"));
+  const sameName = !name || !d.orgName || normName(d.orgName) === normName(name);
+  return frag(link("https://" + d.domain, d.domain), " ",
+    el("span", "badge " + (sameName ? "ok" : "warn"), sameName ? "Su stellar.toml (SEP-1) declara esta cuenta" : "Declara la cuenta, pero con otro nombre: " + d.orgName),
+    " ", link(d.url, "ver stellar.toml"));
+}
+
 // Latest organisation profile shown, for the donation certificate.
 let trustInfo = null;
 async function buildTrust(account, cfg) {
@@ -807,13 +861,15 @@ async function buildTrust(account, cfg) {
     }
     if (cfg.token !== XLM_SAC) box.append(el("p", "alert", "Atención: el contrato transfiere el token " + cfg.token + ", no XLM nativo."));
   }
-  const [rec, prof] = await Promise.all([
+  const [rec, prof, dom] = await Promise.all([
     getRecord(account).catch(() => null),
     truwayApi.organization(account).catch((e) => ({ error: e })),
+    checkDomain(account),
   ]);
   const onChain = rec ? hexOf(rec.data_hash) : null;
   const verified = !!rec && rec.status === "Verified" && rec.kind === "Org";
-  const info = { account, verified, status: rec ? rec.status : null, name: null, nit: null, nitOk: null, hashOk: false };
+  const info = { account, verified, status: rec ? rec.status : null, name: null, nit: null, nitOk: null, hashOk: false,
+    domain: dom.state === "ok" ? dom.domain : null, screeningClear: null };
   const rows = [];
   let proof;
   if (prof && !prof.error) {
@@ -828,6 +884,12 @@ async function buildTrust(account, cfg) {
         nit ? (nit.ok ? "Dígito de verificación DIAN válido" : "Dígito de verificación no válido (debería ser " + nit.expected + ")") : "Formato de NIT no válido"))]);
     rows.push(["Matrícula / registro", f["organization.registration_number"] || "—"]);
     rows.push(["Dirección", f["organization.registered_address"] || "—"]);
+    rows.push(["Sitio web oficial", domainRow(dom, info.name)]);
+    if (prof.screening) {
+      info.screeningClear = prof.screening.clear;
+      rows.push(["Listas restrictivas", el("span", "badge " + (prof.screening.clear ? "ok" : "bad"), prof.screening.clear
+        ? "Sin coincidencias en " + prof.screening.lists.length + " listas (sanciones y PEP, ficticias)" : "Posible coincidencia: revisar")]);
+    }
     proof = el("p", "proof " + (chk.ok ? "ok" : "bad"), chk.ok
       ? "Huella verificada en tu navegador: el SHA-256 recalculado con los datos publicados y su sal es igual al de Stellar."
       : "La huella no se pudo comprobar: " + chk.problems.join("; ") + ".");
@@ -864,6 +926,7 @@ async function buildTrust(account, cfg) {
     }).catch(() => {});
   }
   if (cfg) trustInfo = info;
+  box._info = info;
   return box;
 }
 
@@ -930,7 +993,7 @@ $("donate").onclick = async () => {
     const t = trustInfo && trustInfo.account === org ? trustInfo : null;
     st.donationTx = h;
     st.donation = { tx: h, ledger, amount, at: new Date().toISOString(), donor: st.account, signer: st.signer, org,
-      orgName: t && t.name, orgNit: t && t.nit, nitOk: t && t.nitOk, hashOk: !!(t && t.hashOk),
+      orgName: t && t.name, orgNit: t && t.nit, nitOk: t && t.nitOk, hashOk: !!(t && t.hashOk), orgDomain: t && t.domain,
       registry: (cfg && cfg.registry) || CONTRACT_ID, donations: DONATIONS_ID, token: (cfg && cfg.token) || XLM_SAC };
     save();
     msg("msgD", "Donación enviada. La organización pasó de " + xlm(before) + " a " + xlm(after) + " XLM.", "ok");
@@ -958,6 +1021,7 @@ function renderCertificate(d) {
     ["Fundación", d.orgName || "Sin perfil público"],
     ["NIT", d.orgNit ? d.orgNit + (d.nitOk ? " (dígito de verificación DIAN válido)" : d.nitOk === false ? " (dígito de verificación no válido)" : "") : "—"],
     ["Cuenta de la fundación", el("span", "mono", d.org)],
+    ["Sitio web oficial", d.orgDomain ? d.orgDomain + " (su stellar.toml declara esta cuenta)" : "No comprobado"],
     ["Monto", d.amount.toLocaleString("es-CO", { maximumFractionDigits: 7 }) + " XLM de prueba"],
     ["Fecha", when + " (hora de Bogotá)"],
     ["Transacción", link(EXPERT + "/tx/" + d.tx, d.tx)],
@@ -1071,6 +1135,27 @@ $("anyAddr").addEventListener("keydown", (e) => { if (e.key === "Enter") $("anyC
 $("tryOrgRow").hidden = !CONFIG_ORG;
 $("tryOrg").onclick = async () => { $("anyAddr").value = await recipient() || CONFIG_ORG; $("anyCheck").click(); };
 
+// Landing seal: the foundation the contract pays, with what this browser could check about it.
+async function renderHeroOrg() {
+  try {
+    const cfg = await readDonationConfig().catch(() => null);
+    const org = cfg ? cfg.organization : CONFIG_ORG;
+    if (!org) return;
+    const card = await buildTrust(org, cfg);
+    const i = card._info;
+    if (!i || !i.verified) return;
+    $("heroName").textContent = i.name || short(org);
+    const facts = [["KYB verificado en Stellar", true]];
+    if (i.nit) facts.push(["NIT " + i.nit + (i.nitOk ? " · dígito DIAN válido" : ""), !!i.nitOk]);
+    facts.push([i.hashOk ? "Huella recalculada en tu navegador" : "Huella sin comprobar", i.hashOk]);
+    if (i.domain) facts.push(["Sitio oficial: " + i.domain, true]);
+    if (i.screeningClear) facts.push(["Sin coincidencias en listas restrictivas", true]);
+    $("heroFacts").replaceChildren(...facts.map(([t, ok]) => el("span", "badge " + (ok ? "ok" : "warn"), t)));
+    $("heroOrg").hidden = false;
+  } catch { /* The seal is optional: the lookup in step 5 shows the details. */ }
+}
+$("heroOrg").onclick = () => { go(5); $("tryOrg").click(); };
+
 addEventListener("resize", placeIndicator);
 
 // ---- Configuration and server wake-up banners ----
@@ -1125,7 +1210,8 @@ async function wakeServer() {
 setTimeout(() => document.body.classList.add("settled"), 1200);
 $("contractLink").href = EXPERT + "/contract/" + CONTRACT_ID;
 configBanner();
-wakeServer();
+// The seal needs the identity service for the public KYB profile, so it waits for the wake-up.
+wakeServer().finally(renderHeroOrg);
 setKind(st.kind);
 showWho();
 walletState();
