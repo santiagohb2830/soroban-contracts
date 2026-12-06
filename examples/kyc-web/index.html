@@ -53,22 +53,22 @@
     <!-- 01 Conexión y contexto -->
     <section class="view" data-view="1" aria-labelledby="h1">
       <p class="eyebrow r">Identidad digital · Donaciones</p>
-      <h1 id="h1" class="r">Donaciones con <em>identidad verificable</em></h1>
+      <h1 id="h1" class="r" tabindex="-1">Donaciones con <em>identidad verificable</em></h1>
       <p class="sub r">Verifica donantes y organizaciones en Stellar, sin publicar sus datos personales en la blockchain.</p>
       <div class="card r connect">
-        <h2>Conecta tu wallet</h2>
-        <p>Cada solicitud se firma con tu propia dirección Stellar. Nadie más puede registrarse en tu nombre.</p>
-        <div class="wallet" id="wallet">
-          <span class="wlogo"><img src="assets/rabet.png" alt="Rabet"></span>
-          <span class="wtext"><b>Rabet <span class="wtag">Wallet real</span></b><span class="wstate" id="walletState"><i></i><span>Buscando la extensión…</span></span></span>
-          <button class="btn" id="connect"><span>Conectar</span><i class="spin"></i></button>
-        </div>
+        <h2>Empieza aquí</h2>
+        <p>Para recorrer la demo no necesitas instalar nada: <b>Probar sin wallet</b> crea una cuenta de Testnet en tu navegador. Cada solicitud se firma con tu propia dirección Stellar; nadie más puede registrarse en tu nombre.</p>
         <div class="wallet demo" id="demoWallet">
           <span class="wlogo" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26"><circle cx="8" cy="14" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M11.5 11 L20 3 M16.5 6.5 L19 9 M14.5 8.5 L16.5 10.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
           <span class="wtext"><b>Probar sin wallet <span class="wtag">Sin instalar nada</span></b><span class="wstate" id="demoState"><i></i><span>Cuenta de prueba de Testnet creada en tu navegador, sin dinero real</span></span></span>
-          <button class="btn ghost" id="demoConnect"><span>Probar sin wallet</span><i class="spin"></i></button>
+          <button class="btn" id="demoConnect"><span>Probar sin wallet</span><i class="spin"></i></button>
         </div>
         <p class="demo-note" id="demoNote" hidden>Es una <b>cuenta de prueba de Testnet, sin dinero real</b>. Su clave se crea y se guarda solo en este navegador: si cierras la pestaña y vuelves, sigues con la misma cuenta. <button type="button" class="linkbtn" id="demoForget">Olvidar cuenta</button></p>
+        <div class="wallet" id="wallet">
+          <span class="wlogo"><img src="assets/rabet.png" alt=""></span>
+          <span class="wtext"><b>Rabet <span class="wtag">Wallet real</span></b><span class="wstate" id="walletState"><i></i><span>Buscando la extensión…</span></span></span>
+          <button class="btn ghost" id="connect"><span>Conectar</span><i class="spin"></i></button>
+        </div>
         <ul class="facts">
           <li>Red de prueba de Stellar</li>
           <li>Sin dinero real</li>
@@ -117,21 +117,21 @@
     <!-- 02 Tipo de identidad -->
     <section class="view" data-view="2" aria-labelledby="h2">
       <p class="eyebrow r">Paso 2 de 5 · Tipo de identidad</p>
-      <h1 id="h2" class="r">¿Quién se <em>registra</em>?</h1>
-      <p class="sub r">Los donantes hacen KYC. Las organizaciones que reciben donaciones hacen KYB.</p>
+      <h1 id="h2" class="r" tabindex="-1">¿Quién se <em>registra</em>?</h1>
+      <p class="sub r">Los donantes hacen KYC. Las organizaciones que reciben donaciones hacen KYB. Para recorrer la demo completa, elige <b>Donante</b>: al final podrás donar a la fundación verificada.</p>
       <div class="choices">
-        <button class="choice r" data-kind="Donor" aria-pressed="false"><span class="check" aria-hidden="true">✓</span><span class="tag">KYC</span><b>Donante</b><span>Persona natural que aporta fondos.</span></button>
+        <button class="choice r" data-kind="Donor" aria-pressed="false"><span class="check" aria-hidden="true">✓</span><span class="tag">KYC</span> <span class="tag rec">Recomendado para la demo</span><b>Donante</b><span>Persona natural que aporta fondos.</span></button>
         <button class="choice r" data-kind="Org" aria-pressed="false"><span class="check" aria-hidden="true">✓</span><span class="tag">KYB</span><b>Organización</b><span>Fundación o asociación que recibe fondos.</span></button>
       </div>
     </section>
 
     <!-- 03 Datos y huella -->
     <section class="view" data-view="3" aria-labelledby="h3">
-      <p class="eyebrow r" id="eb3">Paso 3 de 5 · Registro KYB</p>
-      <h1 id="h3" class="r">Identidad de la organización</h1>
-      <p class="sub r">Elige tus datos de prueba. El servicio de identidad (SEP-12) los guarda <em>cifrados</em> y entrega la huella que se registra en Stellar.</p>
+      <p class="eyebrow r" id="eb3">Paso 3 de 5 · Registro KYC</p>
+      <h1 id="h3" class="r" tabindex="-1">Expediente del donante</h1>
+      <p class="sub r">Elige uno de los dos expedientes ficticios publicados: la demo no acepta datos reales. El servicio de identidad (SEP-12) los guarda <em>cifrados</em> y entrega la huella que se registra en Stellar.</p>
       <div class="card r">
-        <div class="row"><h2 id="formTitle">Organización (KYB)</h2><button class="switch" id="switchKind">Donante (KYC)</button></div>
+        <div class="row"><h2 id="formTitle">Donante (KYC)</h2><button type="button" class="switch" id="switchKind">Cambiar a organización (KYB)</button></div>
         <div class="fields" id="fields"></div>
         <label class="consent"><input type="checkbox" id="consent"><span>Autorizo el tratamiento de estos datos de prueba según la <b>Ley 1581 de 2012 (Habeas Data)</b>, solo para verificar mi identidad en esta demostración. Puedo consultarlos, corregirlos y eliminarlos desde el paso 5.</span></label>
         <div class="hashbox" id="hashbox"><div class="hb-head"><b>Huella SHA-256</b><span class="lock">Solo la huella va a Stellar</span></div><span class="mono" id="hash">—</span></div>
@@ -144,8 +144,8 @@
     <!-- 04 Firma y envío -->
     <section class="view" data-view="4" aria-labelledby="h4">
       <p class="eyebrow r">Paso 4 de 5 · Firma y envío</p>
-      <h1 id="h4" class="r">Firma la <em>solicitud</em></h1>
-      <p class="sub r">Tu wallet firma el registro. A Stellar solo llega la huella; tus datos quedan cifrados en el servicio de identidad.</p>
+      <h1 id="h4" class="r" tabindex="-1">Firma la <em>solicitud</em></h1>
+      <p class="sub r">Firmas el registro con tu wallet o con tu cuenta de prueba. A Stellar solo llega la huella; tus datos quedan cifrados en el servicio de identidad.</p>
       <div class="card r">
         <dl class="sum">
           <dt>Tipo</dt><dd id="sKind">—</dd>
@@ -166,7 +166,7 @@
     <!-- 05 Resultado y consulta -->
     <section class="view" data-view="5" aria-labelledby="h5">
       <p class="eyebrow r">Paso 5 de 5 · Verificación</p>
-      <h1 id="h5" class="r">Estado de <em>identidad</em></h1>
+      <h1 id="h5" class="r" tabindex="-1">Estado de <em>identidad</em></h1>
       <p class="sub r">Consulta la decisión del verificador y la evidencia registrada en Stellar.</p>
       <div class="card r" id="mine">
         <div class="status" id="status"><b id="stLabel">SIN CONSULTAR</b><span id="stKind"></span></div>

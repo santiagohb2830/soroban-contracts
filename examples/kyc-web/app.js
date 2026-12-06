@@ -57,7 +57,8 @@ function activeSigner() {
   }
   return window.rabet ? truwayApi.rabetSigner(st.account) : null;
 }
-const signerName = () => (st.signer === "demo" ? "tu cuenta de prueba" : "Rabet");
+// Before any account is connected the buttons name no wallet in particular.
+const signerName = () => (st.signer === "demo" ? "tu cuenta de prueba" : st.signer === "rabet" ? "Rabet" : "tu cuenta");
 function forgetAccount() {
   Object.assign(st, { account: null, signer: null, customerId: null, hash: null, tx: null, kindChosen: false, donation: null });
   truwayApi.clearSession(); save();
@@ -74,7 +75,9 @@ function placeIndicator() {
   const cur = document.querySelector(`#steps li[data-step="${st.step}"]`);
   if (cur) $("ind").style.transform = `translateY(${cur.offsetTop}px)`;
 }
-function go(step) {
+// focus: move keyboard and screen-reader focus to the new view's heading
+// (not on first load, so the page does not jump).
+function go(step, { focus = true } = {}) {
   const back = step < shown;
   st.step = step; shown = step; save();
   document.querySelectorAll(".view").forEach((v) => {
@@ -91,12 +94,19 @@ function go(step) {
     li.className = n === step ? "cur" : canOpen(n) ? "done" : "";
     const t = li.querySelector(".tick");
     t.textContent = "✓"; t.classList.toggle("on", n !== step && isDone(n));
-    li.querySelector("button").setAttribute("aria-current", n === step ? "step" : "false");
+    const b = li.querySelector("button");
+    b.setAttribute("aria-current", n === step ? "step" : "false");
+    b.disabled = n !== step && !canOpen(n);
   });
+  // On narrow screens the steps scroll sideways: keep the current one in sight.
+  const side = document.querySelector(".side"), cur = document.querySelector("#steps li.cur");
+  if (side && cur && side.scrollWidth > side.clientWidth) side.scrollLeft = cur.offsetLeft - (side.clientWidth - cur.offsetWidth) / 2;
   const doneCount = [1, 2, 3, 4].filter(isDone).length;
   $("prog").style.transform = `scaleX(${doneCount / 4})`;
   placeIndicator();
   window.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" });
+  if (focus) { const h = document.querySelector(`.view[data-view="${step}"] h1`); if (h) h.focus({ preventScroll: true }); }
+  if (step === 2) paintKind();
   if (step === 3) renderFields();
   if (step === 4) renderSummary();
   if (step === 5) renderMine();
@@ -213,7 +223,7 @@ function showWho() {
 // Labels that name the signer ("Firmar con Rabet y enviar" / "… con tu cuenta de prueba").
 function signerCopy() {
   document.querySelectorAll("[data-signer-label]").forEach((el) => (el.textContent = el.dataset.signerLabel.replace("{}", signerName())));
-  $("stageSign").textContent = st.signer === "demo" ? "Firma en el navegador" : "Firma en Rabet";
+  $("stageSign").textContent = st.signer === "demo" ? "Firma en el navegador" : st.signer === "rabet" ? "Firma en Rabet" : "Firma";
 }
 // The extension injects window.rabet a moment after load.
 function walletState() {
@@ -315,11 +325,15 @@ $("demoForget").onclick = () => {
 };
 
 // ---- 02 Kind ----
-document.querySelectorAll(".choice").forEach((c) => (c.onclick = () => { setKind(c.dataset.kind); st.kindChosen = true; save(); go(3); }));
+document.querySelectorAll(".choice").forEach((c) => (c.onclick = () => { st.kindChosen = true; setKind(c.dataset.kind); go(3); }));
 function setKind(k) {
   if (st.kind !== k) { st.hash = null; st.tx = null; }
   st.kind = k; save();
-  document.querySelectorAll(".choice").forEach((c) => c.setAttribute("aria-pressed", c.dataset.kind === k));
+  paintKind();
+}
+// Nothing looks chosen until the user picks a kind.
+function paintKind() {
+  document.querySelectorAll(".choice").forEach((c) => c.setAttribute("aria-pressed", !!st.kindChosen && c.dataset.kind === st.kind));
 }
 
 // ---- 03 Dossier (SEP-12) and hash ----
@@ -355,10 +369,10 @@ async function ensureSession() {
 
 function renderFields() {
   const org = st.kind === "Org";
-  $("eb3").textContent = "Paso 3 de 5 / Registro " + (org ? "KYB" : "KYC");
+  $("eb3").textContent = "Paso 3 de 5 · Registro " + (org ? "KYB" : "KYC");
   $("h3").textContent = org ? "Expediente de la organización" : "Expediente del donante";
   $("formTitle").textContent = org ? "Organización (KYB)" : "Donante (KYC)";
-  $("switchKind").textContent = org ? "Donante (KYC)" : "Organización (KYB)";
+  $("switchKind").textContent = org ? "Cambiar a donante (KYC)" : "Cambiar a organización (KYB)";
   const box = $("fields");
   box.innerHTML = "";
   FIXTURES[st.kind].forEach((fx, i) => {
@@ -367,7 +381,7 @@ function renderFields() {
     card.className = "fixture" + (st.fixture === i ? " on" : "");
     card.setAttribute("aria-pressed", st.fixture === i);
     const title = document.createElement("b");
-    title.textContent = "Datos de prueba " + (i + 1) + (i === 1 ? " · corrección" : "");
+    title.textContent = "Expediente ficticio " + (i + 1) + (i === 1 ? " · para corregir un rechazo" : "");
     const dl = document.createElement("dl");
     for (const [k, v] of Object.entries(fx)) {
       const dt = document.createElement("dt"); dt.textContent = LABELS_SEP9[k] || k;
@@ -1108,4 +1122,4 @@ setKind(st.kind);
 showWho();
 walletState();
 checkVerifier();
-go(canOpen(st.step) ? st.step : 1);
+go(canOpen(st.step) ? st.step : 1, { focus: false });

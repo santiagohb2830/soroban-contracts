@@ -1,7 +1,7 @@
 /* truway visual system (from truway.xyz): Manrope, Instrument Serif accents,
    ink #111318, paper #F2F2F0, blue #1E42D8, deep blue #243CA6, navy #06154D. */
 :root {
-  --tinta: #111318; --gris: #585B62; --gris-2: #8F9298; --papel: #F2F2F0; --blanco: #FFFFFF;
+  --tinta: #111318; --gris: #585B62; --gris-2: #696C73; --papel: #F2F2F0; --blanco: #FFFFFF;
   --azul: #1E42D8; --azul-hover: #1836B8; --azul-profundo: #243CA6; --azul-suave: #EEF1FD;
   --navy: #06154D; --noche: #040B24; --linea: #E3E3DE; --linea-2: #D2D2CC;
   --ok: #15803D; --ok-bg: #E9F5EC; --warn: #A15C07; --warn-bg: #FBF1DF; --bad: #B42318; --bad-bg: #FCEBE8;
@@ -361,11 +361,11 @@ footer a { color: var(--gris); }
 #fix[hidden], #vReview[hidden], #donateCard[hidden] { display: none !important; }
 
 /* Wallet options (step 1): Rabet and the temporary Testnet account */
-.wallet + .wallet { margin-top: 10px; }
+.wallet ~ .wallet { margin-top: 10px; }
 .wtag { display: inline-block; vertical-align: middle; margin-left: 6px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.1em;
         text-transform: uppercase; color: var(--azul); background: var(--azul-suave); padding: 2px 8px; border-radius: var(--pill); }
 .wallet.demo .wlogo { color: var(--azul-profundo); }
-.demo-note { font-size: 13px; color: var(--gris); margin: 12px 0 0; padding: 12px 14px; border-radius: var(--r-in);
+.demo-note, .card .demo-note { font-size: 13px; color: var(--gris); margin: 12px 0 0; padding: 12px 14px; border-radius: var(--r-in);
              background: var(--warn-bg); }
 .demo-note[hidden] { display: none; }
 .linkbtn { background: none; border: 0; padding: 0; color: var(--azul); font-weight: 700; cursor: pointer; text-decoration: underline;
@@ -455,3 +455,12 @@ footer a { color: var(--gris); }
   .audit .timeline li { grid-template-columns: 1fr; }
 }
 @media (max-width: 560px) { .sees-grid { grid-template-columns: 1fr; } }
+
+/* Judge-facing polish: recommended path, quick lookup, wrapping and focus */
+.choice .tag.rec { color: var(--ok); background: var(--ok-bg); letter-spacing: 0.06em; }
+.mine-body .meta { margin: 0 0 4px; }
+.trust .meta, .trust details p { overflow-wrap: anywhere; }
+.card.dark .try { margin: 12px 0 0; font-size: 13px; }
+.card.dark .linkbtn { color: #9fb3ff; }
+.card.dark .linkbtn:hover { color: #fff; }
+main h1[tabindex="-1"]:focus { outline: none; }
