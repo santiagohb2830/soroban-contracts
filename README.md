@@ -19,14 +19,14 @@ Entrega de Legacy Ledger 2026, bounty KYC/KYB de Truway. Todo corre en **Stellar
 
 Elige cómo entrar:
 
-- **Probar sin wallet.** El portal crea una cuenta temporal de Testnet en tu navegador (la clave queda solo en esa pestaña), la fondea con Friendbot y firma por ti. No instalas nada.
+- **Probar sin wallet.** El portal crea una cuenta temporal de Testnet en tu navegador (la clave queda solo en este navegador, nunca sale de él), la fondea con Friendbot y firma por ti. No instalas nada.
 - **Rabet.** Usa tu propia wallet [Rabet](https://rabet.io) en Testnet. Rabet te pide cada firma: SEP-10 y cada transacción Soroban.
 
 > **Código de jurado: `JURADO-LEGACY-2026`**
 >
 > Es público a propósito. En el paso 5 te aprueba al instante como donante, sin esperar a nadie. Solo sirve para tu propio KYC de donante pendiente.
 
-Usa el mismo navegador y la misma pestaña de principio a fin: la cuenta de prueba sin wallet se guarda solo ahí.
+Usa el mismo navegador de principio a fin: la cuenta de prueba sin wallet se guarda solo ahí. Si cierras la pestaña, al volver sigue disponible; “Olvidar cuenta” la borra.
 
 | Paso | Qué haces | Qué ves |
 |---|---|---|
