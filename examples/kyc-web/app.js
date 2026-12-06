@@ -228,13 +228,12 @@ $("connect").onclick = async () => {
     // Reconnecting the same account elsewhere: recover its dossier from the backend.
     if (!st.customerId) {
       try {
-        for (const k of [st.kind, st.kind === "Org" ? "Donor" : "Org"]) {
-          const c = await truwayApi.customer(k);
-          if (c.id) { st.customerId = c.id; st.kind = k; st.kindChosen = true; break; }
-        }
-        if (st.customerId) {
-          const cm = await truwayApi.commitment(st.customerId);
+        const c = await truwayApi.customer(st.kind);
+        if (c.id) {
+          const cm = await truwayApi.commitment(c.id);
+          st.customerId = c.id; st.kind = cm.type === "organization" ? "Org" : "Donor"; st.kindChosen = true;
           st.hash = cm.dataHash; st.revision = cm.revision; st.hashVersion = cm.hashVersion;
+          setKind(st.kind);
         }
         save();
       } catch {}
