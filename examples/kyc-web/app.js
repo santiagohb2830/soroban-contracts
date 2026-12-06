@@ -47,7 +47,8 @@ let entityName = null; // in memory only
 
 // ---- signer: Rabet (real wallet) or a temporary Testnet key in this tab ----
 // Both expose { type, name, publicKey, signXdr(xdr) } (api.js). Only the type is
-// saved; the demo secret stays in sessionStorage and Rabet keeps its own keys.
+// saved here; the Testnet-only demo secret has its own key in localStorage and
+// Rabet keeps its own keys.
 function activeSigner() {
   if (!st.account) return null;
   if (st.signer === "demo") {
@@ -61,7 +62,7 @@ function forgetAccount() {
   Object.assign(st, { account: null, signer: null, customerId: null, hash: null, tx: null, kindChosen: false, donation: null });
   truwayApi.clearSession(); save();
 }
-// A demo account whose key was lost (closed tab) cannot sign again: start over.
+// A demo account whose key was forgotten or cleared cannot sign again: start over.
 if (st.signer === "demo" && !truwayApi.storedDemoSigner()) forgetAccount();
 
 // ---- navigation ----
@@ -227,7 +228,7 @@ function walletState() {
   // Without Rabet, the demo account is the main path.
   const ds = $("demoState"), dl = ds.querySelector("span");
   ds.className = "wstate" + (demo ? " ok" : "");
-  dl.textContent = demo ? "Activa · " + short(st.account) + " · Testnet, sin dinero real" : "Cuenta de prueba temporal de Testnet, sin dinero real";
+  dl.textContent = demo ? "Activa · " + short(st.account) + " · Testnet, sin dinero real" : "Cuenta de prueba de Testnet creada en tu navegador, sin dinero real";
   $("demoWallet").classList.toggle("ready", !!demo);
   $("demoConnect").classList.toggle("ghost", !!window.rabet && !demo);
   $("connect").classList.toggle("ghost", !(window.rabet && !demo));
@@ -928,7 +929,7 @@ function renderCertificate(d) {
   const when = new Date(d.at).toLocaleString("es-CO", { dateStyle: "long", timeStyle: "short", timeZone: "America/Bogota" });
   const rows = [
     ["Donante", el("span", "mono", d.donor)],
-    ["Firmada con", d.signer === "demo" ? "Cuenta de prueba temporal de Testnet" : "Wallet Rabet"],
+    ["Firmada con", d.signer === "demo" ? "Cuenta de prueba de Testnet creada en el navegador" : "Wallet Rabet"],
     ["Fundación", d.orgName || "Sin perfil público"],
     ["NIT", d.orgNit ? d.orgNit + (d.nitOk ? " (dígito de verificación DIAN válido)" : d.nitOk === false ? " (dígito de verificación no válido)" : "") : "—"],
     ["Cuenta de la fundación", el("span", "mono", d.org)],

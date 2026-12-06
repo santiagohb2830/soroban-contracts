@@ -79,8 +79,9 @@ async function apiFetch(path, { method = "GET", body, auth = true } = {}) {
 }
 
 // ---- signers: { type, name, publicKey, signXdr(xdr) -> signed xdr } ----
-// Rabet is the real wallet. The demo signer is a Testnet key created in this
-// browser: its secret stays in sessionStorage (this tab only) and is never shown.
+// Rabet is the real wallet. The demo signer is a Testnet-only key created in
+// this browser: its secret stays in localStorage (this browser only, so it
+// survives closing the tab) and is never shown. "Olvidar cuenta" deletes it.
 const DEMO_KEY = "truway-demo-secret";
 function rabetSigner(publicKey) {
   return {
@@ -111,14 +112,22 @@ function demoSigner(secret) {
   };
 }
 function storedDemoSigner() {
-  try { const s = sessionStorage.getItem(DEMO_KEY); return s ? demoSigner(s) : null; } catch { return null; }
+  try {
+    let s = localStorage.getItem(DEMO_KEY);
+    // Accounts created before the key moved to localStorage lived in this tab only.
+    if (!s && (s = sessionStorage.getItem(DEMO_KEY))) { localStorage.setItem(DEMO_KEY, s); sessionStorage.removeItem(DEMO_KEY); }
+    return s ? demoSigner(s) : null;
+  } catch { return null; }
 }
 function createDemoSigner() {
   const kp = window.StellarSdk.Keypair.random();
-  try { sessionStorage.setItem(DEMO_KEY, kp.secret()); } catch {}
+  try { localStorage.setItem(DEMO_KEY, kp.secret()); } catch {}
   return demoSigner(kp.secret());
 }
-function forgetDemoSigner() { try { sessionStorage.removeItem(DEMO_KEY); } catch {} }
+function forgetDemoSigner() {
+  try { localStorage.removeItem(DEMO_KEY); } catch {}
+  try { sessionStorage.removeItem(DEMO_KEY); } catch {}
+}
 
 // SEP-10: the backend issues a challenge, the signer signs it, the backend returns a JWT.
 // Same checks as services/sep12-kyc/probe/probe.js, with the API's own domain.

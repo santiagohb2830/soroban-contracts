@@ -65,10 +65,10 @@
         </div>
         <div class="wallet demo" id="demoWallet">
           <span class="wlogo" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26"><circle cx="8" cy="14" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M11.5 11 L20 3 M16.5 6.5 L19 9 M14.5 8.5 L16.5 10.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
-          <span class="wtext"><b>Probar sin wallet <span class="wtag">Sin instalar nada</span></b><span class="wstate" id="demoState"><i></i><span>Cuenta de prueba temporal de Testnet, sin dinero real</span></span></span>
+          <span class="wtext"><b>Probar sin wallet <span class="wtag">Sin instalar nada</span></b><span class="wstate" id="demoState"><i></i><span>Cuenta de prueba de Testnet creada en tu navegador, sin dinero real</span></span></span>
           <button class="btn ghost" id="demoConnect"><span>Probar sin wallet</span><i class="spin"></i></button>
         </div>
-        <p class="demo-note" id="demoNote" hidden>Esta es una <b>cuenta de prueba temporal de Testnet, sin dinero real</b>. Su clave se crea en tu navegador y vive solo en esta pestaña; al cerrarla se pierde. <button type="button" class="linkbtn" id="demoForget">Olvidar cuenta</button></p>
+        <p class="demo-note" id="demoNote" hidden>Es una <b>cuenta de prueba de Testnet, sin dinero real</b>. Su clave se crea y se guarda solo en este navegador: si cierras la pestaña y vuelves, sigues con la misma cuenta. <button type="button" class="linkbtn" id="demoForget">Olvidar cuenta</button></p>
         <ul class="facts">
           <li>Red de prueba de Stellar</li>
           <li>Sin dinero real</li>
@@ -268,7 +268,7 @@
         <h2>Consultar <em>otra cuenta</em></h2>
         <p>Cualquiera puede comprobar un sello, sin cuenta ni permisos. Si la dirección es de una organización verificada, también verás su perfil público y la huella recalculada.</p>
         <div class="lookup">
-          <div class="field"><label for="anyAddr">Dirección Stellar (G…)</label><input id="anyAddr" placeholder="Introduce una dirección pública" autocomplete="off" spellcheck="false"></div>
+          <div class="field"><label for="anyAddr">Dirección Stellar (G…)</label><input id="anyAddr" placeholder="Ingresa una dirección pública (G…)" autocomplete="off" spellcheck="false"></div>
           <button class="btn light" id="anyCheck"><span>Consultar sello</span><i class="spin"></i></button>
         </div>
         <div class="result" id="anyResult" aria-live="polite"></div>
