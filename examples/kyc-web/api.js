@@ -1,17 +1,51 @@
-// Client of the SEP-10 / SEP-12 backend (services/sep12-kyc).
+// Client of the SEP-10 / SEP-12 backend (services/sep12-kyc), the portal
+// configuration and the two signers (Rabet or a temporary Testnet key).
 // The JWT lives in memory only: it is never written to storage or shown.
 
-// Backend origin override. The public site only uses its configured SEP service.
-const DEFAULT_API = PORTAL_DEFAULTS.api;
-const API_ORIGIN = (() => {
-  if (PUBLIC_PORTAL) return DEFAULT_API;
-  const q = new URLSearchParams(location.search).get("api");
-  try {
-    if (q === "default") localStorage.removeItem("truway-api");
-    else if (q && /^https?:\/\/[^/]+$/.test(q)) localStorage.setItem("truway-api", q);
-    return localStorage.getItem("truway-api") || DEFAULT_API;
-  } catch { return q && /^https?:\/\/[^/]+$/.test(q) ? q : DEFAULT_API; }
-})();
+// ---- configuration ----
+// config.js sets the defaults. ?api= ?contract= ?donations= ?org= override them;
+// the override is remembered in localStorage and `=default` removes it.
+const CONFIG_SPECS = {
+  api: { param: "api", key: "truway-api", re: /^https?:\/\/[^/?#\s]+$/ },
+  registry: { param: "contract", key: "truway-contract", re: /^C[A-Z2-7]{55}$/ },
+  donations: { param: "donations", key: "truway-donations", re: /^C[A-Z2-7]{55}$/ },
+  org: { param: "org", key: "truway-org", re: /^G[A-Z2-7]{55}$/ },
+};
+function resolveConfig(raw, loc, store) {
+  raw = raw || {};
+  const params = new URLSearchParams(loc.search);
+  // "__API__" and friends are unfilled placeholders, not values.
+  const real = (v, re) => (typeof v === "string" && re.test(v.replace(/\/+$/, "")) ? v.replace(/\/+$/, "") : null);
+  const out = { network: raw.network || "testnet", defaults: {}, overridden: [], missing: [] };
+  for (const [name, spec] of Object.entries(CONFIG_SPECS)) {
+    const def = real(raw[name], spec.re);
+    const q = params.get(spec.param);
+    const valid = q && spec.re.test(q) ? q : null;
+    let stored = null;
+    try {
+      if (q === "default") store.removeItem(spec.key);
+      else if (valid) {
+        // Another registry means another set of records: forget the saved progress.
+        if (name === "registry" && store.getItem(spec.key) !== valid) store.removeItem("truway-identity-portal");
+        store.setItem(spec.key, valid);
+      }
+      stored = store.getItem(spec.key);
+      if (stored && !spec.re.test(stored)) { store.removeItem(spec.key); stored = null; }
+    } catch { stored = valid; }
+    out.defaults[name] = def;
+    out[name] = stored || def;
+    if (stored && stored !== def) out.overridden.push(name);
+    if (!out[name]) out.missing.push(name);
+  }
+  // Simulations only need a funded source account; the organisation is one.
+  out.reader = real(raw.reader, /^G[A-Z2-7]{55}$/) || out.org;
+  return out;
+}
+
+const CFG = resolveConfig(window.TRUWAY_CONFIG, location, (() => { try { return localStorage; } catch { return null; } })() || {
+  getItem: () => null, setItem() {}, removeItem() {},
+});
+const API_ORIGIN = CFG.api;
 
 class ApiError extends Error {
   constructor(status, code, message) { super(message); this.status = status; this.code = code; }
@@ -22,10 +56,11 @@ const session = { account: null, token: null };
 function clearSession() { session.account = null; session.token = null; }
 
 async function apiFetch(path, { method = "GET", body, auth = true } = {}) {
+  if (!API_ORIGIN) throw new ApiError(0, "NO_CONFIG", "Falta configurar el servicio de identidad (api en config.js o ?api=).");
   const headers = {};
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (auth) {
-    if (!session.token) throw new ApiError(401, "NO_SESSION", "Inicia sesión con Rabet para continuar.");
+    if (!session.token) throw new ApiError(401, "NO_SESSION", "Inicia sesión con tu wallet para continuar.");
     headers.Authorization = "Bearer " + session.token;
   }
   let res;
@@ -43,11 +78,55 @@ async function apiFetch(path, { method = "GET", body, auth = true } = {}) {
   return data;
 }
 
-// SEP-10: the backend issues a challenge, Rabet signs it, the backend returns a JWT.
-// Same checks as services/sep12-kyc/probe/probe.js, with the API's own domain.
-async function sep10Login(account) {
+// ---- signers: { type, name, publicKey, signXdr(xdr) -> signed xdr } ----
+// Rabet is the real wallet. The demo signer is a Testnet key created in this
+// browser: its secret stays in sessionStorage (this tab only) and is never shown.
+const DEMO_KEY = "truway-demo-secret";
+function rabetSigner(publicKey) {
+  return {
+    type: "rabet", name: "Rabet", publicKey,
+    async signXdr(xdr) {
+      if (!window.rabet) throw new Error("Rabet no está disponible en este navegador.");
+      const res = await window.rabet.sign(xdr, "testnet");
+      if (!res || !res.xdr) throw res || new Error("Rabet no devolvió la firma");
+      return res.xdr;
+    },
+  };
+}
+async function connectRabet() {
+  const res = await window.rabet.connect();
+  if (!res || !res.publicKey) throw res || new Error("Rabet no devolvió una cuenta");
+  return rabetSigner(res.publicKey);
+}
+function demoSigner(secret) {
   const sdk = window.StellarSdk;
-  if (!window.rabet) throw new Error("Rabet no está disponible en este navegador.");
+  const kp = sdk.Keypair.fromSecret(secret);
+  return {
+    type: "demo", name: "tu cuenta de prueba", publicKey: kp.publicKey(),
+    async signXdr(xdr) {
+      const tx = sdk.TransactionBuilder.fromXDR(xdr, sdk.Networks.TESTNET);
+      tx.sign(kp);
+      return tx.toXDR();
+    },
+  };
+}
+function storedDemoSigner() {
+  try { const s = sessionStorage.getItem(DEMO_KEY); return s ? demoSigner(s) : null; } catch { return null; }
+}
+function createDemoSigner() {
+  const kp = window.StellarSdk.Keypair.random();
+  try { sessionStorage.setItem(DEMO_KEY, kp.secret()); } catch {}
+  return demoSigner(kp.secret());
+}
+function forgetDemoSigner() { try { sessionStorage.removeItem(DEMO_KEY); } catch {} }
+
+// SEP-10: the backend issues a challenge, the signer signs it, the backend returns a JWT.
+// Same checks as services/sep12-kyc/probe/probe.js, with the API's own domain.
+async function sep10Login(signer) {
+  const sdk = window.StellarSdk;
+  if (!signer) throw new Error("Conecta tu wallet en el paso 1.");
+  if (!API_ORIGIN) throw new ApiError(0, "NO_CONFIG", "Falta configurar el servicio de identidad (api en config.js o ?api=).");
+  const account = signer.publicKey;
   const toml = await fetch(API_ORIGIN + "/.well-known/stellar.toml").then((r) => r.text()).catch(() => "");
   const signingKey = /^SIGNING_KEY = "(G[A-Z2-7]{55})"$/m.exec(toml)?.[1];
   if (!signingKey) throw new ApiError(0, "OFFLINE", "No pudimos leer la configuración SEP-10 de " + API_ORIGIN + ".");
@@ -59,28 +138,50 @@ async function sep10Login(account) {
   if (issued.clientAccountID !== account || !sdk.WebAuth.verifyTxSignedBy(issued.tx, signingKey)) {
     throw new Error("El desafío no corresponde a tu cuenta o al servidor esperado.");
   }
-  const signed = await window.rabet.sign(transaction, "testnet");
-  if (!signed || !signed.xdr) throw signed || new Error("Rabet no devolvió la firma");
-  const tx = sdk.TransactionBuilder.fromXDR(signed.xdr, network);
+  const signedXdr = await signer.signXdr(transaction);
+  const tx = sdk.TransactionBuilder.fromXDR(signedXdr, network);
   if (!sdk.WebAuth.verifyTxSignedBy(tx, signingKey)) throw new Error("Falta la firma original del servidor.");
-  const { token } = await apiFetch("/auth", { method: "POST", body: { transaction: signed.xdr }, auth: false });
+  const { token } = await apiFetch("/auth", { method: "POST", body: { transaction: signedXdr }, auth: false });
   session.account = account;
   session.token = token;
   return token;
+}
+
+// Cold start check: true when the service answers its SEP-1 file in time.
+async function ping(ms) {
+  if (!API_ORIGIN) return false;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  try {
+    const r = await fetch(API_ORIGIN + "/.well-known/stellar.toml", { signal: ctrl.signal, cache: "no-store" });
+    return r.ok && /SIGNING_KEY/.test(await r.text());
+  } catch { return false; } finally { clearTimeout(timer); }
 }
 
 const sepType = (kind) => (kind === "Org" ? "organization" : "donor");
 
 const api = {
   origin: API_ORIGIN,
+  config: CFG,
   session,
   clearSession,
   login: sep10Login,
+  ping,
+  rabetSigner, connectRabet, storedDemoSigner, createDemoSigner, forgetDemoSigner,
   customer: (kind, id) =>
     apiFetch("/customer?lang=es&" + (id ? "id=" + encodeURIComponent(id) : "type=" + sepType(kind))),
-  putCustomer: (kind, fields, id) =>
-    apiFetch("/customer", { method: "PUT", body: { type: sepType(kind), ...(id && { id }), ...fields } }),
+  // consent_ley_1581 is sent with the dossier; a backend that predates it
+  // rejects unknown fields, so retry once without it.
+  putCustomer: async (kind, fields, id, consent) => {
+    const body = { type: sepType(kind), ...(id && { id }), ...fields };
+    if (!consent) return apiFetch("/customer", { method: "PUT", body });
+    try { return await apiFetch("/customer", { method: "PUT", body: { ...body, consent_ley_1581: "true" } }); }
+    catch (e) { if (e.status === 400) return apiFetch("/customer", { method: "PUT", body }); throw e; }
+  },
+  deleteCustomer: (account) => apiFetch("/customer/" + encodeURIComponent(account), { method: "DELETE" }),
   commitment: (id) => apiFetch("/demo/customer/commitment?id=" + encodeURIComponent(id)),
   review: (account) => apiFetch("/demo/reviews/" + encodeURIComponent(account)),
+  audit: () => apiFetch("/demo/audit"),
+  organization: (account) => apiFetch("/organizations/" + encodeURIComponent(account), { auth: false }),
 };
 window.truwayApi = api;
