@@ -1,0 +1,32 @@
+name: Aprobar KYC o KYB (demo de Legacy Ledger)
+description: Pide que el verificador del equipo apruebe tu solicitud en Stellar Testnet.
+title: "Aprobar KYC "
+labels: ["aprobacion-demo"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Escribe solo tu dirección **pública** de Stellar (empieza por `G`). Nunca pegues una clave secreta (empieza por `S`).
+        Si eres jurado, también puedes aprobarte al instante desde el portal con el código de jurado del README.
+  - type: input
+    id: address
+    attributes:
+      label: Dirección pública
+      description: La dirección G… que aparece en el paso 5 del portal.
+      placeholder: G…
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Tipo
+      options:
+        - KYC (donante)
+        - KYB (organización)
+    validations:
+      required: true
+  - type: input
+    id: tx
+    attributes:
+      label: Transacción de envío (opcional)
+      description: Enlace a Stellar Expert de tu submit_kyc o submit_kyb.

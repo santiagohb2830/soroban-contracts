@@ -528,9 +528,10 @@ async function showApprovalRequest(rec) {
   $("ask").hidden = !pending;
   if (!pending) return;
   const kind = st.kind === "Org" ? "KYB" : "KYC";
-  const body = ["Dirección pública: " + st.account, "Tipo: " + kind, "Red: Stellar Testnet",
-    st.tx ? "Transacción submit: " + EXPERT + "/tx/" + st.tx : ""].filter(Boolean).join("\n");
-  $("askLink").href = REPO + "/issues/new?" + new URLSearchParams({ title: "Aprobar " + kind + " " + st.account, body });
+  // Issue form fields are prefilled by id (.github/ISSUE_TEMPLATE/aprobar-kyc.yml).
+  const params = { template: "aprobar-kyc.yml", title: "Aprobar " + kind + " " + st.account, address: st.account,
+    kind: kind === "KYB" ? "KYB (organización)" : "KYC (donante)", ...(st.tx && { tx: EXPERT + "/tx/" + st.tx }) };
+  $("askLink").href = REPO + "/issues/new?" + new URLSearchParams(params);
   $("juryBox").hidden = !((await juryInfo()).enabled && st.kind === "Donor");
 }
 // The jury code is published in the README; the backend re-checks everything before signing.

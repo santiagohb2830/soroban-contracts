@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
   - name: Report a security vulnerability
-    url: https://github.com/truway-xyz/soroban-contracts/security/policy
+    url: https://github.com/santiagohb2830/soroban-contracts/blob/main/docs/seguridad-privacidad.md
     about: Please do not open public issues for vulnerabilities.
