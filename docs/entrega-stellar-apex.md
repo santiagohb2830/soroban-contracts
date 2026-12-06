@@ -6,8 +6,8 @@
 - **Bounty** KYC/KYB.
 - **Proyecto** Truway · Portal de identidad KYC/KYB para donaciones verificadas.
 - **Repositorio** [santiagohb2830/soroban-contracts](https://github.com/santiagohb2830/soroban-contracts).
-- **Versión revisada del portal** [511ed05](https://github.com/santiagohb2830/soroban-contracts/commit/511ed051e2b531b24ad470b8fc54a9ba03da83b9).
-- **Demo pública** Pendiente de activar Render. Usar el enlace preconfigurado de la instancia común cuando pase la comprobación externa.
+- **Versión desplegada en Render** [643fba9](https://github.com/santiagohb2830/soroban-contracts/commit/643fba91a14cd07e58e5f78901f6fc2a49694e6c).
+- **Demo pública** [Portal de la instancia común](https://truway-portal-testnet.onrender.com/?api=https%3A%2F%2Ftruway-sep-testnet.onrender.com&contract=CBTT5JDLWVPLRPQQWSTZU2I4AOXEWVQVDGN44RLQL7BGQIOTPJ3FPUS3&donations=CD6VQVPK7GIT3CMNZ2QEZ2KMSOSOQ4MKHSO7FOTZYTKDIXAWMP3XCPDZ&org=GBWCQYDJN2WVRNHF5OLZY47FAJVZDOWJL4GFIXTDWAEKIU77SIORLQV2). La consulta pública y la sonda HTTP pasaron. El ensayo completo con Rabet desde esta URL sigue pendiente.
 - **Inscripción** Pendiente. Confirmar la lista de integrantes y el responsable que hará el envío.
 
 ## Descripción para pegar

@@ -68,7 +68,8 @@ export function createAuth(config: Config, store: Store, policy: SignerPolicy) {
     if (!account) throw bad("A funded Stellar testnet account is required");
     if (!Number.isInteger(account.threshold) || account.threshold < 0) throw unavailable();
 
-    // A zero ledger threshold never authenticates a client without a positive-weight signature.
+    // Model the medium threshold with client signatures only. The SDK checks the server
+    // signature separately. The zero-threshold regression still requires a weighted signer.
     const requiredWeight = Math.max(1, account.threshold);
     const signers = account.signers
       .filter(({ key, weight }) => key !== signingKey && isAccount(key) && Number.isInteger(weight) && weight > 0)

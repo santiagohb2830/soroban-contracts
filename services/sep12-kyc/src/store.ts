@@ -55,6 +55,7 @@ export class Store {
     return rows.length === 1;
   }
 
+  // Scope lookups to the authenticated owner and the configured registry even if an ID is given.
   async customer(account: string, id?: string): Promise<Customer | undefined> {
     const result = id === undefined
       ? await this.db.query("SELECT * FROM customers WHERE contract_id = $1 AND account = $2", [this.contractId, account])

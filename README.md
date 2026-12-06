@@ -66,8 +66,9 @@ portal configuration and explains how to reproduce the full SEP and donation
 flow. The [Testnet manifest](deployments/testnet.json) records the separate
 registry and donation contract IDs. The [public evidence](services/sep12-kyc/evidence/unified-demo.json)
 includes the successful transfer and the before-and-after balances for the
-simulated rejections. Public portal and API URLs will be recorded in the
-manifest when their deployment is verified.
+simulated rejections. Open the [public portal configured for the shared instance](https://truway-portal-testnet.onrender.com/?api=https%3A%2F%2Ftruway-sep-testnet.onrender.com&contract=CBTT5JDLWVPLRPQQWSTZU2I4AOXEWVQVDGN44RLQL7BGQIOTPJ3FPUS3&donations=CD6VQVPK7GIT3CMNZ2QEZ2KMSOSOQ4MKHSO7FOTZYTKDIXAWMP3XCPDZ&org=GBWCQYDJN2WVRNHF5OLZY47FAJVZDOWJL4GFIXTDWAEKIU77SIORLQV2).
+The [technical evidence matrix](docs/kyc-kyb-evidence.md) links each capability
+to its implementation, automated checks and Testnet evidence.
 
 ## Verify a record
 

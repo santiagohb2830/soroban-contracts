@@ -83,8 +83,8 @@
       "verifier": "GA6SB2S56LIPTPPIYH6BZAJAGQVYTNFEQF7FEQO5GSX6QMS7RU5HD77R",
       "organization": "GBWCQYDJN2WVRNHF5OLZY47FAJVZDOWJL4GFIXTDWAEKIU77SIORLQV2",
       "evidence": "services/sep12-kyc/evidence/unified-demo.json",
-      "portal_url": null,
-      "backend_url": null
+      "portal_url": "https://truway-portal-testnet.onrender.com/?api=https%3A%2F%2Ftruway-sep-testnet.onrender.com&contract=CBTT5JDLWVPLRPQQWSTZU2I4AOXEWVQVDGN44RLQL7BGQIOTPJ3FPUS3&donations=CD6VQVPK7GIT3CMNZ2QEZ2KMSOSOQ4MKHSO7FOTZYTKDIXAWMP3XCPDZ&org=GBWCQYDJN2WVRNHF5OLZY47FAJVZDOWJL4GFIXTDWAEKIU77SIORLQV2",
+      "backend_url": "https://truway-sep-testnet.onrender.com"
     }
   },
   "retired": {

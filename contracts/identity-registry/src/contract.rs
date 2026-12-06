@@ -22,6 +22,8 @@ pub struct IdentityRegistry;
 
 #[contractimpl]
 impl IdentityRegistry {
+    // Deployment leaves no separate initialization call. Tests cover attempted replacement
+    // and verifier changes without the administrator signature.
     /// Sets the consenting administrator atomically during deployment.
     pub fn __constructor(env: Env, admin: Address) {
         admin.require_auth();

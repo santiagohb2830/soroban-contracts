@@ -64,6 +64,8 @@ function remaining(kind: Kind, fields: Fields, spanish = false) {
 }
 
 export function createCustomers(config: Config, store: Store, registry: Registry) {
+  // Bind the GCM envelope to its registry, owner, dossier, kind and revision.
+  // backend.test.ts checks that tampering cannot inherit a verified ledger record.
   function aad(row: Pick<Customer, "id" | "account" | "kind" | "revision">) {
     return Buffer.from(JSON.stringify([config.contractId, row.account, row.id, row.kind, row.revision]));
   }

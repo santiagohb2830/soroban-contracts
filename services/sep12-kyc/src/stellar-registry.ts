@@ -31,7 +31,8 @@ export function stellarReaders(
       .setTimeout(30)
       .build();
     const result = await server.simulateTransaction(tx);
-    // RPC can simulate archived entries as if restored. They are not current ledger state.
+    // A simulated restore can expose archived values. Reject it before decoding so SEP-12
+    // cannot reuse an archived approval. The RPC outage regression also covers this response.
     if (!rpc.Api.isSimulationSuccess(result) || rpc.Api.isSimulationRestore(result) || !result.result) {
       throw new Error("Registry simulation did not return live state");
     }

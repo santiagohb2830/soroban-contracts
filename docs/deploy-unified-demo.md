@@ -52,7 +52,18 @@ locales por separado. El JSON público no requiere ninguna clave para leerse.
 
 ## Render y conexión con GitHub
 
-La propuesta usa un Static Site, un Web Service Node y PostgreSQL interno en
+El despliegue inicial del Blueprint en Render usó el commit [643fba9](https://github.com/santiagohb2830/soroban-contracts/commit/643fba91a14cd07e58e5f78901f6fc2a49694e6c).
+El [portal configurado](https://truway-portal-testnet.onrender.com/?api=https%3A%2F%2Ftruway-sep-testnet.onrender.com&contract=CBTT5JDLWVPLRPQQWSTZU2I4AOXEWVQVDGN44RLQL7BGQIOTPJ3FPUS3&donations=CD6VQVPK7GIT3CMNZ2QEZ2KMSOSOQ4MKHSO7FOTZYTKDIXAWMP3XCPDZ&org=GBWCQYDJN2WVRNHF5OLZY47FAJVZDOWJL4GFIXTDWAEKIU77SIORLQV2) apunta al [backend SEP](https://truway-sep-testnet.onrender.com/.well-known/stellar.toml)
+y a los contratos de la tabla. La URL raíz del portal usa la configuración
+anterior. La sonda externa pasó con una cuenta ficticia y la consulta pública
+del donante de evidencia devolvió Revocada.
+
+El origen Git público se usa temporalmente para despliegues manuales. El
+despliegue por commit queda pendiente hasta que el propietario conceda acceso
+a la integración GitHub de Render. Aplicar los pasos de conexión a los
+recursos existentes y comprobar el siguiente push autorizado.
+
+El despliegue usa un Static Site, un Web Service Node y PostgreSQL interno en
 Render. Usa un workspace sin medio de pago y planes Free. Render puede suspender
 o impedir builds al agotar cuotas. Su PostgreSQL Free expira a los 30 días y el
 backend puede dormirse tras 15 minutos. Abre el backend antes de empezar el
@@ -70,8 +81,8 @@ la configuración. [Planes gratuitos](https://render.com/docs/free) ·
 [Vercel Express](https://vercel.com/docs/frameworks/backend/express) ·
 [Planes Neon](https://neon.com/docs/introduction/plans)
 
-La configuración se puede reproducir con render.yaml tras autorizar su
-publicación, o crear a mano desde el panel usando el main ya publicado:
+El Blueprint render.yaml en main define los tres recursos. Para completar
+la vinculación GitHub o reproducir el entorno en otro workspace:
 
 1. Conectar GitHub a Render y conceder acceso al fork
    santiagohb2830/soroban-contracts. Seleccionar la integración GitHub en cada

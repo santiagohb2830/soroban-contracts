@@ -71,6 +71,8 @@ impl VerifiedDonations {
 
         let config: Config = env.storage().instance().get(&Key::Config).unwrap();
         let registry = RegistryClient::new(&env, &config.registry);
+        // Read both typed identities before transferring. The tests cover revocation and
+        // unchanged balances after a rejection.
         if !registry.is_verified(&donor, &Kind::Donor) {
             return Err(Error::DonorNotVerified);
         }

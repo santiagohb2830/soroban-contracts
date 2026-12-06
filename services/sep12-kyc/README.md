@@ -76,7 +76,11 @@ e identificación por cuenta o ID del titular. Quedan fuera cuentas compartidas,
 OTP y callbacks. Es un perfil de demostración de SEP-10/12 con datos ficticios, sin pretensión
 de conformidad completa de un anchor de producción.
 
-## Desplegar en Render Free tras la revisión
+## Render Free
+
+La [guía de despliegue](../../docs/deploy-unified-demo.md#render-y-conexión-con-github)
+registra el servicio público, la prueba externa y la vinculación pendiente con
+GitHub. Para recrear el servicio en otro workspace:
 
 1. Crea un PostgreSQL **Free** en la misma región que el Web Service **Free**. Usa el URL interno
    de PostgreSQL en `DATABASE_URL`. Conserva el plan gratuito y revisa sus límites.
