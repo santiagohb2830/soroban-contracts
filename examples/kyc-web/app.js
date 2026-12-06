@@ -38,7 +38,7 @@ const short = (a) => (a ? a.slice(0, 6) + "…" + a.slice(-4) : "—");
 
 // ---- state (personal fields are never stored, only the hash) ----
 const KEY = "truway-identity-portal";
-let st = { step: 1, kind: "Org", kindChosen: false, account: null, hash: null, tx: null };
+let st = { step: 1, kind: "Donor", kindChosen: false, account: null, hash: null, tx: null };
 try { st = { ...st, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch {}
 // A hash from before the SEP-12 backend has no dossier behind it: drop it.
 if (st.hash && !st.customerId) { st.hash = null; st.tx = null; }
@@ -508,10 +508,23 @@ $("check").onclick = async () => {
     else if (!rec) msg("msg5", "Esta cuenta aún no tiene registro. Completa los pasos 2 a 4.", "info");
     else if (rec.status === "Pending") msg("msg5", "Tu solicitud está en revisión. El verificador debe aprobarla.", "info");
     $("fix").hidden = !((rec && (rec.status === "Rejected" || rec.status === "Revoked")) || (api && api.status === "REJECTED"));
+    showApprovalRequest(rec);
     renderTimeline();
   } catch (e) { msg("msg5", explain(e), "bad"); }
   finally { busy(btn, false); }
 };
+// A pending record waits for a person with the verifier's wallet. The issue
+// carries only the public address, kind and transaction, never dossier data.
+const REPO = "https://github.com/santiagohb2830/soroban-contracts";
+function showApprovalRequest(rec) {
+  const pending = !!rec && rec.status === "Pending";
+  $("ask").hidden = !pending;
+  if (!pending) return;
+  const kind = st.kind === "Org" ? "KYB" : "KYC";
+  const body = ["Dirección pública: " + st.account, "Tipo: " + kind, "Red: Stellar Testnet",
+    st.tx ? "Transacción submit: " + EXPERT + "/tx/" + st.tx : ""].filter(Boolean).join("\n");
+  $("askLink").href = REPO + "/issues/new?" + new URLSearchParams({ title: "Aprobar " + kind + " " + st.account, body });
+}
 // Rejected or revoked: switch to the other fixture (the correction) and resubmit.
 $("fix").onclick = () => { st.fixture = st.fixture === 0 ? 1 : 0; st.hash = null; st.tx = null; save(); go(3); };
 

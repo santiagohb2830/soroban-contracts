@@ -270,6 +270,8 @@ dl.sum dt { color: var(--gris); }
 .msg.bad { background: var(--bad-bg); color: var(--bad); }
 .msg.ok { background: var(--ok-bg); color: var(--ok); }
 .msg.info { background: var(--azul-suave); color: var(--azul-profundo); }
+.ask { margin: 10px 0 0; font-size: 14px; color: var(--gris); }
+.ask a { color: var(--azul); font-weight: 700; }
 .card.dark .msg.bad { background: rgba(240, 127, 114, 0.14); color: #FFB4AA; }
 .card.shake { animation: shake .4s var(--ease); }
 @keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
