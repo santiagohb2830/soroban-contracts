@@ -481,9 +481,9 @@ async function renderDonation() {
       orgBalance(),
     ]);
     $("dOrgState").textContent = org ? "KYB verificada" : "KYB sin verificar";
-    $("dOrgState").className = "pill " + (org ? "ok" : "bad");
+    $("dOrgState").className = "badge " + (org ? "ok" : "bad");
     $("dMeState").textContent = me ? "KYC verificado" : "KYC sin verificar";
-    $("dMeState").className = "pill " + (me ? "ok" : "bad");
+    $("dMeState").className = "badge " + (me ? "ok" : "bad");
     $("dBalance").textContent = xlm(bal) + " XLM";
   } catch (e) { msg("msgD", explain(e), "bad"); }
 }
