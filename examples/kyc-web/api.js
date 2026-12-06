@@ -179,13 +179,11 @@ const api = {
   rabetSigner, connectRabet, storedDemoSigner, createDemoSigner, forgetDemoSigner,
   customer: (kind, id) =>
     apiFetch("/customer?lang=es&" + (id ? "id=" + encodeURIComponent(id) : "type=" + sepType(kind))),
-  // consent_ley_1581 is sent with the dossier; a backend that predates it
-  // rejects unknown fields, so retry once without it.
-  putCustomer: async (kind, fields, id, consent) => {
-    const body = { type: sepType(kind), ...(id && { id }), ...fields };
-    if (!consent) return apiFetch("/customer", { method: "PUT", body });
-    try { return await apiFetch("/customer", { method: "PUT", body: { ...body, consent_ley_1581: "true" } }); }
-    catch (e) { if (e.status === 400) return apiFetch("/customer", { method: "PUT", body }); throw e; }
+  // The Ley 1581 consent travels with the dossier and is never dropped silently:
+  // if the backend refuses it, the dossier is not saved.
+  putCustomer: (kind, fields, id, consent) => {
+    const body = { type: sepType(kind), ...(id && { id }), ...fields, ...(consent && { consent_ley_1581: "true" }) };
+    return apiFetch("/customer", { method: "PUT", body });
   },
   deleteCustomer: (account) => apiFetch("/customer/" + encodeURIComponent(account), { method: "DELETE" }),
   commitment: (id) => apiFetch("/demo/customer/commitment?id=" + encodeURIComponent(id)),
