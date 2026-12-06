@@ -44,7 +44,7 @@ Usa el mismo navegador de principio a fin: la cuenta de prueba sin wallet se gua
 
 **Sin nada instalado y sin esperar a nadie:** en la portada pulsa **Ver ficha pública** de la fundación, o abre **Consulta pública** y pega `GCJ7KGW4OB6TJOBBM5GHEPHRZCVMZOTHVERI7GVNCYFK53HGGPSJL3NP`. Verás `KYB · Verified`, el verificador, el ledger de la última decisión, los eventos del registro con sus enlaces, su **sitio web oficial** comprobado por SEP-1 y el resultado del **filtro de listas restrictivas**. No necesitas wallet.
 
-**Prueba el filtro de listas restrictivas:** en el paso 3 elige el **Expediente ficticio 3** (“aparece en una lista restrictiva ficticia”). Al usar el código de jurado, el servidor se niega a aprobarlo y explica por qué. Un verificador humano ve la coincidencia junto al expediente. Para seguir, pulsa “Corregir y reenviar”.
+**Prueba el filtro de listas restrictivas:** en el paso 3 elige el **Expediente ficticio 3** (“aparece en una lista restrictiva ficticia”). Al usar el código de jurado, el servidor se niega a aprobarlo y explica por qué. Un verificador humano ve la coincidencia junto al expediente y decide. Para recorrer el resto de la demo, pulsa “Olvidar cuenta” en el paso 1 y empieza de nuevo con el expediente 1.
 
 ## El problema y nuestra respuesta
 

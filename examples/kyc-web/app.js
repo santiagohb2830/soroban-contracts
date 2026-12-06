@@ -576,7 +576,8 @@ $("juryGo").onclick = async () => {
   } catch (e) {
     msg("msg5", e.status === 403 ? "Ese no es el código de jurado. Cópialo tal cual del README."
       : e.code === "SCREENING_HIT" ? "El filtro de listas restrictivas encontró una posible coincidencia (listas ficticias de sanciones y PEP). " +
-        "El verificador automático no aprueba estos casos: un verificador humano debe revisarlo. Para seguir la demo, usa “Corregir y reenviar” con otro expediente."
+        "El verificador automático no aprueba estos casos: lo decide una persona (puedes pedirlo abajo, en GitHub). " +
+        "Para recorrer el resto de la demo, pulsa “Olvidar cuenta” en el paso 1 y empieza con el expediente 1."
       : explain(e), "bad");
   } finally { busy(btn, false); }
 };
