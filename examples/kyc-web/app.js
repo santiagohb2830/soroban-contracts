@@ -225,6 +225,20 @@ $("connect").onclick = async () => {
       msg("msg1", "Firma en Rabet el inicio de sesión (SEP-10). No es una transacción ni cuesta nada.");
       await truwayApi.login(st.account);
     }
+    // Reconnecting the same account elsewhere: recover its dossier from the backend.
+    if (!st.customerId) {
+      try {
+        for (const k of [st.kind, st.kind === "Org" ? "Donor" : "Org"]) {
+          const c = await truwayApi.customer(k);
+          if (c.id) { st.customerId = c.id; st.kind = k; st.kindChosen = true; break; }
+        }
+        if (st.customerId) {
+          const cm = await truwayApi.commitment(st.customerId);
+          st.hash = cm.dataHash; st.revision = cm.revision; st.hashVersion = cm.hashVersion;
+        }
+        save();
+      } catch {}
+    }
     msg("msg1", "Sesión iniciada con tu wallet.", "ok");
     checkVerifier();
     go(2);
