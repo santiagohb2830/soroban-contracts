@@ -54,6 +54,8 @@ const short = (a) => (a ? a.slice(0, 6) + "…" + a.slice(-4) : "—");
 const KEY = "truway-identity-portal";
 let st = { step: 1, kind: "Org", kindChosen: false, account: null, hash: null, tx: null };
 try { st = { ...st, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch {}
+// A hash from before the SEP-12 backend has no dossier behind it: drop it.
+if (st.hash && !st.customerId) { st.hash = null; st.tx = null; }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
 let entityName = null; // in memory only
 
@@ -236,75 +238,87 @@ function setKind(k) {
   document.querySelectorAll(".choice").forEach((c) => c.setAttribute("aria-pressed", c.dataset.kind === k));
 }
 
-// ---- 03 Fields and hash (same format as scripts/demo-kyc.sh) ----
-const FIELDS = {
-  Donor: [["first_name", "Nombre", "María"], ["last_name", "Apellido", "Gómez"], ["id_type", "Tipo de documento", null],
-          ["id_number", "Número de documento", "1000000000"], ["email_address", "Correo", "maria@ejemplo.org"]],
-  Org: [["organization.name", "Nombre de la organización", "Asociación de ejemplo"], ["organization.VAT_number", "NIT", "900000000-0"],
-        ["organization.registration_number", "Matrícula / registro", "REG-0001"], ["organization.registered_address", "Dirección", "Ocaña, Norte de Santander"]],
+// ---- 03 Dossier (SEP-12) and hash ----
+// The backend accepts only the published synthetic fixtures
+// (services/sep12-kyc/fixtures/synthetic.json). It stores the dossier encrypted
+// and returns the salted hash to submit; personal data never reaches Stellar.
+const FIXTURES = {
+  Donor: [
+    { first_name: "Donante", last_name: "Demo", id_type: "CC", id_number: "DEMO-0001", email_address: "donante@example.invalid" },
+    { first_name: "Donante", last_name: "Demo", id_type: "CC", id_number: "DEMO-0002", email_address: "donante@example.invalid" },
+  ],
+  Org: [
+    { "organization.name": "Fundación demo Truway", "organization.VAT_number": "DEMO-NIT-0001",
+      "organization.registration_number": "DEMO-REG-0001", "organization.registered_address": "Dirección ficticia de demo" },
+    { "organization.name": "Fundación demo Truway", "organization.VAT_number": "DEMO-NIT-0002",
+      "organization.registration_number": "DEMO-REG-0001", "organization.registered_address": "Dirección ficticia de demo" },
+  ],
 };
-let drawn = null;
+const LABELS_SEP9 = {
+  first_name: "Nombre", last_name: "Apellido", id_type: "Tipo de documento", id_number: "Número de documento",
+  email_address: "Correo", "organization.name": "Organización", "organization.VAT_number": "NIT",
+  "organization.registration_number": "Matrícula / registro", "organization.registered_address": "Dirección",
+};
+if (st.fixture !== 0 && st.fixture !== 1) st.fixture = 0;
+
+// The JWT is kept in memory, so a reload asks Rabet to sign in again.
+async function ensureSession() {
+  if (truwayApi.session.token && truwayApi.session.account === st.account) return;
+  if (!st.account || !window.rabet) throw new Error("Conecta tu wallet en el paso 1.");
+  await truwayApi.login(st.account);
+}
+
 function renderFields() {
   const org = st.kind === "Org";
   $("eb3").textContent = "Paso 3 de 5 / Registro " + (org ? "KYB" : "KYC");
-  $("h3").textContent = org ? "Identidad de la organización" : "Identidad del donante";
+  $("h3").textContent = org ? "Expediente de la organización" : "Expediente del donante";
   $("formTitle").textContent = org ? "Organización (KYB)" : "Donante (KYC)";
   $("switchKind").textContent = org ? "Donante (KYC)" : "Organización (KYB)";
-  if (drawn === st.kind) return updateHash();
-  drawn = st.kind;
-  $("fields").innerHTML = "";
-  for (const [key, label, ph] of FIELDS[st.kind]) {
-    const f = document.createElement("div"); f.className = "field";
-    const id = "f_" + key.replace(/\W/g, "_");
-    const l = document.createElement("label"); l.htmlFor = id; l.textContent = label;
-    let input;
-    if (key === "id_type") {
-      input = document.createElement("select");
-      for (const [v, t] of [["CC", "Cédula de ciudadanía"], ["CE", "Cédula de extranjería"], ["PA", "Pasaporte"]]) {
-        const o = document.createElement("option"); o.value = v; o.textContent = t; input.appendChild(o);
-      }
-    } else {
-      input = document.createElement("input"); input.placeholder = ph; input.autocomplete = "off";
+  const box = $("fields");
+  box.innerHTML = "";
+  FIXTURES[st.kind].forEach((fx, i) => {
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "fixture" + (st.fixture === i ? " on" : "");
+    card.setAttribute("aria-pressed", st.fixture === i);
+    const title = document.createElement("b");
+    title.textContent = "Datos de prueba " + (i + 1) + (i === 1 ? " · corrección" : "");
+    const dl = document.createElement("dl");
+    for (const [k, v] of Object.entries(fx)) {
+      const dt = document.createElement("dt"); dt.textContent = LABELS_SEP9[k] || k;
+      const dd = document.createElement("dd"); dd.textContent = v;
+      dl.append(dt, dd);
     }
-    input.id = id; input.dataset.key = key; input.oninput = input.onchange = updateHash;
-    f.append(l, input); $("fields").appendChild(f);
-  }
-  updateHash();
+    card.append(title, dl);
+    card.onclick = () => { st.fixture = i; st.hash = null; st.tx = null; save(); renderFields(); };
+    box.appendChild(card);
+  });
+  const h = $("hash");
+  h.classList.toggle("live", !!st.hash);
+  h.textContent = st.hash || "El servicio de identidad calcula la huella al guardar el expediente";
 }
 $("switchKind").onclick = () => { setKind(st.kind === "Org" ? "Donor" : "Org"); renderFields(); };
-async function sep12Hash() {
-  const data = {};
-  for (const el of $("fields").querySelectorAll("[data-key]")) data[el.dataset.key] = el.value.trim();
-  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(data)));
-  return Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, "0")).join("");
-}
-let scramble = 0;
-async function updateHash() {
-  const filled = [...$("fields").querySelectorAll("input")].some((i) => i.value.trim());
-  const h = await sep12Hash(), el = $("hash");
-  el.classList.toggle("live", filled);
-  cancelAnimationFrame(scramble);
-  if (!filled) { el.textContent = "Escribe los datos para generar la huella"; return; }
-  if (reducedMotion()) { el.textContent = h; return; }
-  const box = $("hashbox"); box.classList.remove("pulse"); void box.offsetWidth; box.classList.add("pulse");
-  const hex = "0123456789abcdef", t0 = performance.now();
-  const tick = (now) => {
-    const k = Math.min(1, (now - t0) / 380), fixed = Math.floor(k * h.length);
-    let out = h.slice(0, fixed);
-    for (let i = fixed; i < h.length; i++) out += hex[(Math.random() * 16) | 0];
-    el.textContent = out;
-    if (k < 1) scramble = requestAnimationFrame(tick);
-  };
-  scramble = requestAnimationFrame(tick);
-}
+
 $("toSign").onclick = async () => {
-  const empty = [...$("fields").querySelectorAll("input")].filter((i) => !i.value.trim());
-  if (empty.length) { msg("msg3", "Completa todos los campos para generar la huella.", "bad"); empty[0].focus(); return; }
   clearMsg("msg3");
-  st.hash = await sep12Hash(); save();
-  entityName = $("fields").querySelector("input").value.trim() +
-    (st.kind === "Donor" ? " " + ($("fields").querySelectorAll("input")[1]?.value.trim() || "") : "");
-  go(4);
+  const btn = $("toSign"); busy(btn, true);
+  try {
+    await ensureSession();
+    msg("msg3", "Guardando el expediente cifrado (SEP-12)…");
+    const { id } = await truwayApi.putCustomer(st.kind, FIXTURES[st.kind][st.fixture], st.customerId || undefined);
+    const c = await truwayApi.commitment(id);
+    if (c.contractId !== CONTRACT_ID) {
+      throw new Error("El servicio de identidad usa otro contrato (" + short(c.contractId) + "). Recarga con ?contract=" + c.contractId);
+    }
+    if (c.account !== st.account) throw new Error("El expediente no corresponde a tu cuenta conectada.");
+    st.customerId = id; st.hash = c.dataHash; st.revision = c.revision; st.hashVersion = c.hashVersion; save();
+    entityName = st.kind === "Org" ? FIXTURES.Org[st.fixture]["organization.name"] : "Donante Demo";
+    renderFields();
+    msg("msg3", "Expediente guardado. Revisión " + c.revision + ".", "ok");
+    setTimeout(() => go(4), 500);
+  } catch (e) {
+    msg("msg3", explain(e), "bad");
+  } finally { busy(btn, false); }
 };
 
 // ---- 04 Sign and send ----
