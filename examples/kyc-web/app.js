@@ -1,6 +1,7 @@
 // truway. Portal de identidad: KYC (donors) and KYB (organisations) on
-// identity-registry, Stellar testnet. Personal data never leaves the browser:
-// only its SHA-256 is sent, signed with the user's Rabet wallet.
+// identity-registry, Stellar testnet. The user signs in with SEP-10, the SEP-12
+// backend stores the dossier encrypted, and only its salted hash reaches
+// Stellar, signed with the user's Rabet wallet.
 
 // Testnet instance from deployments/testnet.json. The verifier console (port
 // 8002) opens this portal with ?contract=C… so both work on the same instance;
